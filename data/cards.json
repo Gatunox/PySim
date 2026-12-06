@@ -1,0 +1,71 @@
+[
+    {
+        "name": "Test Card 1",
+        "pan": "4566123478940001",
+        "expiry_date": "2912",
+        "card_type": "VISA",
+        "service_code": "101",
+        "discretionary_data": "1000012345678",
+        "cvv": "444",
+        "track1_data": "",
+        "track3_data": "",
+        "pin": "",
+        "emv_data": {
+            "aid": "A0000000031010",
+            "app_name": "Visa",
+            "atc": "0001",
+            "crypto_ver": "",
+            "issuer_app_data": "",
+            "icvv": "",
+            "ac_key": "0123456789ABCDEFFEDCBA9876543210",
+            "smi_key": "",
+            "smc_key": ""
+        }
+    },
+    {
+        "name": "Test Card 2",
+        "pan": "5566123478940001",
+        "expiry_date": "2912",
+        "card_type": "MASTERCARD",
+        "service_code": "101",
+        "discretionary_data": "1000012345678",
+        "cvv": "333",
+        "track1_data": "",
+        "track3_data": "",
+        "pin": "",
+        "emv_data": {
+            "aid": "A0000000041010",
+            "app_name": "Mastercard",
+            "atc": "0001",
+            "crypto_ver": "",
+            "issuer_app_data": "",
+            "icvv": "",
+            "ac_key": "",
+            "smi_key": "",
+            "smc_key": ""
+        }
+    },
+    {
+        "name": "dsdfsdfsfds",
+        "pan": "4455667788994455",
+        "expiry_date": "2912",
+        "card_type": "VISA",
+        "service_code": "101",
+        "discretionary_data": "000000000000",
+        "cvv": "111",
+        "track1_data": "",
+        "track3_data": "",
+        "pin": "",
+        "emv_data": {
+            "aid": "A0000000031010",
+            "app_name": "Visa",
+            "atc": "0001",
+            "crypto_ver": "",
+            "issuer_app_data": "",
+            "icvv": "",
+            "ac_key": "",
+            "smi_key": "",
+            "smc_key": ""
+        }
+    }
+]

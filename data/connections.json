@@ -1,0 +1,26 @@
+[
+    {
+        "name": "Localhost",
+        "connection_type": "client",
+        "ip": "127.0.0.1",
+        "port": 2234,
+        "header_format": "2H",
+        "header_endianness": "big"
+    },
+    {
+        "name": "TestHost",
+        "connection_type": "client",
+        "ip": "127.1.1.1",
+        "port": 33221,
+        "header_format": "2H",
+        "header_endianness": "big"
+    },
+    {
+        "name": "Local Server",
+        "connection_type": "server",
+        "ip": "0.0.0.0",
+        "port": 2234,
+        "header_format": "2H",
+        "header_endianness": "big"
+    }
+]

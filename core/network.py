@@ -1,0 +1,180 @@
+# file: core/network.py (Corrected for Client and Server modes)
+
+import socket
+import select
+import collections
+import threading
+import queue
+import logging
+import struct
+import time
+from .models import ConnectionValue
+from lib.log import trace_calls
+
+logger = logging.getLogger(__name__)
+
+class IsoSimulator(threading.Thread):
+    @trace_calls
+    def __init__(self, connection: ConnectionValue, event_queue: queue.Queue):
+        super().__init__()
+        self.connection = connection
+        self.event_queue = event_queue
+        self.send_queue = collections.deque()
+        self.recv_queue = collections.deque(maxlen=10) # Buffer for received messages
+        self.sock = None
+        self.client_sock = None  # Will hold the connection from an accepted client in server mode
+        self.running = False
+        self.peer_name = ""
+
+        self.header_prefix = '<' if self.connection.header_endianness == 'little' else '>'
+        self.header_type = 'H' if self.connection.header_format == '2H' else 'I'
+        self.struct_format = f"{self.header_prefix}{self.header_type}"
+        self.header_size = struct.calcsize(self.struct_format)
+
+    @trace_calls
+    def get_received_message(self) -> bytes | None:
+        """Pops and returns the oldest message from the receive queue if available."""
+        if self.recv_queue:
+            return self.recv_queue.popleft()
+        return None
+
+    @trace_calls
+    def run(self):
+        """Main thread entry point. Dispatches to client or server mode."""
+        self.running = True
+        if self.connection.connection_type == 'client':
+            self._run_client_mode()
+        elif self.connection.connection_type == 'server':
+            self._run_server_mode()
+        else:
+            logger.error(f"Invalid connection type: {self.connection.connection_type}")
+            self.event_queue.put(('connection_error', 'Invalid connection type'))
+        
+        self._cleanup()
+        logger.info("Network thread finished.")
+
+    def _run_client_mode(self):
+        """Handles the logic for connecting out as a client."""
+        try:
+            logger.info(f"CLIENT MODE: Connecting to {self.connection.ip}:{self.connection.port}...")
+            self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.sock.settimeout(10.0)
+            self.sock.connect((self.connection.ip, self.connection.port))
+            self.sock.setblocking(False)
+            self.peer_name = f"{self.connection.ip}:{self.connection.port}"
+            self.event_queue.put(('connected', self.peer_name))
+            logger.info(f"CLIENT MODE: Connection successful to {self.peer_name}")
+        except socket.error as e:
+            logger.error(f"CLIENT MODE: Failed to connect: {e}")
+            self.event_queue.put(('connection_error', str(e)))
+            self.running = False
+            return
+        
+        self._message_loop(self.sock)
+
+    def _run_server_mode(self):
+        """Handles the logic for listening as a server."""
+        try:
+            logger.info(f"SERVER MODE: Setting up listener on {self.connection.ip}:{self.connection.port}...")
+            self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self.sock.bind((self.connection.ip, self.connection.port))
+            self.sock.listen(1)
+            self.sock.setblocking(False)
+            self.event_queue.put(('listening', f"{self.connection.ip}:{self.connection.port}"))
+        except socket.error as e:
+            logger.error(f"SERVER MODE: Failed to start listener: {e}")
+            self.event_queue.put(('connection_error', str(e)))
+            self.running = False
+            return
+        
+        while self.running:
+            readable, _, _ = select.select([self.sock], [], [], 1.0)
+            if readable:
+                try:
+                    self.client_sock, client_address = self.sock.accept()
+                    self.client_sock.setblocking(False)
+                    self.peer_name = f"{client_address[0]}:{client_address[1]}"
+                    self.event_queue.put(('connected', self.peer_name))
+                    logger.info(f"SERVER MODE: Accepted connection from {self.peer_name}")
+                    
+                    self._message_loop(self.client_sock)
+                    
+                    self.client_sock = None
+                    self.peer_name = ""
+                    logger.info("SERVER MODE: Client disconnected. Awaiting new connection...")
+                    self.event_queue.put(('listening', f"{self.connection.ip}:{self.connection.port}"))
+
+                except Exception as e:
+                    logger.error(f"SERVER MODE: Error accepting connection: {e}")
+                    time.sleep(1)
+
+    def _message_loop(self, active_socket: socket.socket):
+        """Handles the active send/receive loop for a connected socket."""
+        while self.running:
+            try:
+                write_sockets = [active_socket] if self.send_queue else []
+                readable, writable, exceptional = select.select([active_socket], write_sockets, [active_socket], 1.0)
+
+                if readable:
+                    len_header = active_socket.recv(self.header_size)
+                    if not len_header:
+                        logger.warning(f"Connection closed by peer: {self.peer_name}")
+                        self.event_queue.put(('disconnected', 'Connection closed by peer'))
+                        break
+                    
+                    msg_len = struct.unpack(self.struct_format, len_header)[0]
+                    
+                    data = b''
+                    while len(data) < msg_len:
+                        chunk = active_socket.recv(msg_len - len(data))
+                        if not chunk: raise ConnectionError("Connection lost while reading message body.")
+                        data += chunk
+                    
+                    # Store data in the internal buffer instead of sending an event
+                    self.recv_queue.append(data)
+
+                if writable:
+                    message_to_send = self.send_queue.popleft()
+                    logger.info(f"Sending {len(message_to_send)} bytes to {self.peer_name}")
+                    active_socket.sendall(message_to_send)
+                    logger.debug(f"Sent message body (hex): {message_to_send[self.header_size:].hex().upper()}")
+
+                if exceptional:
+                    logger.error(f"Exceptional condition on socket with {self.peer_name}.")
+                    self.event_queue.put(('connection_error', 'Socket error'))
+                    break
+
+            except Exception as e:
+                logger.error(f"Error in message loop with {self.peer_name}: {e}", exc_info=False)
+                self.event_queue.put(('connection_error', str(e)))
+                break
+
+    @trace_calls
+    def _cleanup(self):
+        if self.client_sock:
+            self.client_sock.close()
+            self.client_sock = None
+        if self.sock:
+            self.sock.close()
+            self.sock = None
+
+    @trace_calls
+    def stop(self):
+        logger.info("Stop signal received by network thread.")
+        self.running = False
+
+    @trace_calls
+    def queue_message_for_sending(self, message: bytes):
+        msg_len = len(message)
+        header = struct.pack(self.struct_format, msg_len)
+        full_message = header + message
+        
+        logger.info("--- Preparing Raw Message for Sending ---")
+        logger.info(f"Header Format Used: '{self.struct_format}' (Endian: {self.connection.header_endianness}, Type: {self.connection.header_format})")
+        logger.info(f"Calculated Message Length: {msg_len} bytes")
+        logger.info(f"Packed Header (Hex): {header.hex().upper()}")
+        logger.info(f"Full Raw Message (Hex): {full_message.hex().upper()}")
+        logger.info("-----------------------------------------")
+        
+        self.send_queue.append(full_message)

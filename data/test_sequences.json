@@ -1,0 +1,48 @@
+[
+    {
+        "name": "develop.initial_test.purchase_ecomm_no_cvm",
+        "steps": [
+            "purchase_ecomm_no_cvm request 1",
+            "purchase_ecomm_no_cvm response 1",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2",
+            "purchase_ecomm_no_cvm request 2",
+            "purchase_ecomm_no_cvm response 2"
+        ]
+    },
+    {
+        "name": "develop.validation_test.purchase_with_validation",
+        "steps": [
+            "purchase_with_validation request"
+        ]
+    },
+    {
+        "name": "dfdsfsdsfd",
+        "steps": [
+            "purchase electronic commerce no cvm request"
+        ]
+    },
+    {
+        "name": "develop.subfields.demo",
+        "steps": [
+            "subfields demo request",
+            "subfields demo response"
+        ]
+    }
+]
