@@ -15,6 +15,7 @@ from lib.validators import (
 )
 from lib.log import get_logger, trace_calls
 from lib import subfields
+from lib.tags import parse_tags, all_tags
 from lib.exceptions import MessageGenerationError
 
 logger = get_logger(__name__)
@@ -42,6 +43,7 @@ class CreateTestMessageState(State):
             "template_name": "",
             "card_name": "",
             "element_values": {},
+            "tags": [],
         }
         self.list_page = 0
         self.deleted_elements = set()
@@ -92,6 +94,7 @@ class CreateTestMessageState(State):
                 "template_name": context.active_work_in_progress.template_name,
                 "card_name": context.active_work_in_progress.card_name,
                 "element_values": context.active_work_in_progress.element_values.copy(),
+                "tags": list(context.active_work_in_progress.tags),
             }
             self.page = 2  # Start at elements for edit
         elif context.is_deleting:
@@ -102,6 +105,7 @@ class CreateTestMessageState(State):
                 "template_name": context.active_work_in_progress.template_name,
                 "card_name": context.active_work_in_progress.card_name,
                 "element_values": context.active_work_in_progress.element_values.copy(),
+                "tags": list(context.active_work_in_progress.tags),
             }
             self.page = 3  # Start at confirmation for delete
         elif context.active_work_in_progress.template_name:
@@ -115,6 +119,7 @@ class CreateTestMessageState(State):
                 "template_name": context.active_work_in_progress.template_name,
                 "card_name": context.active_work_in_progress.card_name,
                 "element_values": context.active_work_in_progress.element_values.copy(),
+                "tags": list(context.active_work_in_progress.tags),
             }
             self.page = 1  # Start at name for copy
         breadcrumb = "Delete Test Message" if self.is_deleting else ("Modify Test Message" if self.is_editing else "Create Test Message")
@@ -142,6 +147,7 @@ class CreateTestMessageState(State):
                         template_name=self.temp_data["template_name"],
                         card_name=self.temp_data["card_name"],
                         element_values=self.temp_data["element_values"],
+                        tags=self.temp_data["tags"],
                     )
                     context.save_active_test_message()
                     print("\nTest message saved successfully!")
@@ -251,7 +257,7 @@ class CreateTestMessageState(State):
             self.list_page = min(self.list_page, total_pages - 1)
             start = self.list_page * ui.page_size(9)
             element_nums_on_page = element_nums[start : start + ui.page_size(9)]
-            body = [f"    Template: {template.name}", ""]
+            body = [f"    Template: {template.name}", f"    Tags:     {', '.join(self.temp_data['tags']) or 'None'}", ""]
             if not element_nums:
                 body.append("    No data elements configured.")
             for de_num in element_nums_on_page:
@@ -279,7 +285,7 @@ class CreateTestMessageState(State):
             nav_cmds = ["< >"] if total_pages > 1 else []
             commands = [" | ".join(nav_cmds), "Done", "Previous", "Back (Cancel)"]
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
-            action_hint = "Actions: /Add /Delete"
+            action_hint = "Actions: /Add /Delete /Tags"
             choice = self._render_screen(context, title, body, commands, "Configure Elements", "Enter DE number or command: ", body_top_right_text=pagination_text, action_hint=action_hint).lower()
             self.error = ""
             
@@ -314,6 +320,9 @@ class CreateTestMessageState(State):
                             self.error = "Error: DE must be between 2 and 128."
                     except ValueError:
                         self.error = "Error: Invalid DE number."
+                    continue
+                elif cmd in ['t', 'tags']:
+                    self._edit_tags(context)
                     continue
                 elif cmd in ['d', 'delete']:
                     choice = input("Enter DE number to delete: ").strip()
@@ -669,6 +678,17 @@ class CreateTestMessageState(State):
                 self.error = f"Error: Invalid input."
             continue
 
+    def _edit_tags(self, context):
+        """Replaces the test message's tags with the ones typed; an empty line keeps them, '-' clears them."""
+        in_use = all_tags(context.test_message_manager.data)
+        print(f"\nCurrent tags: {', '.join(self.temp_data['tags']) or 'None'}")
+        print(f"Tags in use:  {', '.join(in_use) or 'None'}")
+        text = input("Enter tags separated by commas (Enter keeps them, '-' clears them): ").strip()
+        if not text:
+            return
+        self.temp_data["tags"] = [] if text == "-" else parse_tags(text)
+        self.error = f"Tags: {', '.join(self.temp_data['tags']) or 'None'}"
+
     @trace_calls
     def _page_confirm(self, context):
         title = "Final Confirmation, Do you want to delete this message?" if self.is_deleting else "Final Confirmation, please review"
@@ -679,6 +699,7 @@ class CreateTestMessageState(State):
                 f"    Name:           {self.temp_data['name']}",
                 f"    Template:       {self.temp_data['template_name']}",
                 f"    Card:           {self.temp_data['card_name'] or 'None'}",
+                f"    Tags:           {', '.join(self.temp_data['tags']) or 'None'}",
                 "    Data Elements:",
             ]
             element_list = sorted(self.temp_data["element_values"].items())

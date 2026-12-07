@@ -5,6 +5,7 @@ from .State import State, clear_screen_full as clear_screen
 from .ui import ui
 from core.models import TestSequence
 from lib.log import get_logger, trace_calls
+from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags
 
 logger = get_logger(__name__)
 
@@ -94,11 +95,16 @@ class ConfigureSequenceMenuState(State):
             page_info = "Select Group"
             prompt = "Enter a number to select, an action, or command: "
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
-            action_hint = "Actions: /new" if not groups else "Actions: /new /modify /copy /delete"
+            action_hint = "Actions: /new" if not groups else "Actions: /new /modify /copy /delete /tags"
             choice = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint=action_hint)
             self.error = ""
             if choice == "b":
                 return context.back_to_previous_state()
+            if choice in ("/t", "/tags"):
+                result = self._show_tag_results(context)
+                if result is not None:
+                    return result
+                continue
             if choice == "<" and self.list_page > 0:
                 self.list_page -= 1
                 continue
@@ -418,9 +424,54 @@ class ConfigureSequenceMenuState(State):
                 self.error = "Invalid input."
             continue
 
+    def _ask_tags(self, context) -> list[str]:
+        """Asks for the tags to look for, showing the ones in use."""
+        in_use = ", ".join(all_tags(context.test_message_manager.data)) or "None"
+        body = ["  Tags in use:", ""] + [f"    {in_use[i:i + ui.columns - 6]}" for i in range(0, len(in_use), ui.columns - 6)]
+        text = self._render_screen(context, "Find Sequences by Tags", body, ["[B]ack"], "Find by Tags", "Enter tags separated by commas: ",
+                                   action_hint="A sequence is listed when its test messages carry all the tags.")
+        return [] if text == "b" else parse_tags(text)
+
+    def _show_tag_results(self, context):
+        """Lists the sequences whose test messages carry all the tags asked for; a number views one."""
+        tags = self._ask_tags(context)
+        page = 0
+        while tags:
+            sequences = sequences_with_tags(context.test_sequence_manager.data, context.test_message_manager.data, tags)
+            total_pages = math.ceil(len(sequences) / ui.page_size(9)) or 1
+            page = min(page, total_pages - 1)
+            start = page * ui.page_size(9)
+            body = [f"  {len(sequences)} sequence(s) found:"]
+            body.extend([f"    {i+1}. {seq.name}"[:ui.columns] for i, seq in enumerate(sequences[start : start + ui.page_size(9)], start=start)])
+            pagination_text = f"Page {page + 1}/{total_pages}" if total_pages > 1 else ""
+            commands = ["< >" if total_pages > 1 else "", "[B]ack"]
+            choice = self._render_screen(context, f"Tags: {', '.join(tags)}", body, commands, "Find by Tags",
+                                         "Enter a number to view, an action, or command: ", body_top_right_text=pagination_text,
+                                         action_hint="Actions: /tags (new search)")
+            self.error = ""
+            if choice == "b":
+                return None
+            if choice == "<" and page > 0:
+                page -= 1; continue
+            if choice == ">" and page < total_pages - 1:
+                page += 1; continue
+            if choice in ("/t", "/tags"):
+                tags = self._ask_tags(context) or tags; page = 0; continue
+            try:
+                index = int(choice) - 1
+                if 0 <= index < len(sequences):
+                    if self._page_view_sequence(context, sequences[index]) == 'modify':
+                        return self._start_modify(context, sequences[index], index)
+                else:
+                    self.error = "Invalid number."
+            except ValueError:
+                self.error = "Invalid input."
+        return None
+
     def _start_modify(self, context, sequence: TestSequence, index: int):
         context.editing_manager = context.test_sequence_manager
-        context.editing_item_index = index
+        # the index in the whole list, which is what saving uses (the one passed in is the index in the list shown)
+        context.editing_item_index = context.test_sequence_manager.data.index(sequence)
         context.active_work_in_progress = copy.deepcopy(sequence)
         context.get_state('CreateSequenceMenuState').is_editing = True
         return context.get_state('CreateSequenceMenuState')
@@ -437,6 +488,7 @@ class ConfigureSequenceMenuState(State):
             steps_on_page = steps[start : start + ui.page_size(9)]
             body = [
                 f" Name: {sequence.name}",
+                f" Tags: {', '.join(sorted(sequence_tags(sequence, context.test_message_manager.data))) or 'None'}"[:ui.columns],
             ]
             body.extend([f"    {i+1}. {step}" for i, step in enumerate(steps_on_page, start=start)])
             nav_cmds = ["< >"] if total_pages > 1 else []

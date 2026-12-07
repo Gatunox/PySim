@@ -233,14 +233,17 @@ class TestMessage:
     template_name: str
     card_name: str = ""
     element_values: Dict[int, TestCaseValue] = field(default_factory=dict)
+    tags: List[str] = field(default_factory=list)  # e.g. PURCHASE, EMV; used to find sequences
     def to_dict(self) -> Dict[str, Any]:
         sorted_elements = {str(k): v.to_dict() for k, v in sorted(self.element_values.items())}
-        return {
+        data = {
             "name": self.name,
             "template_name": self.template_name,
             "card_name": self.card_name,
             "element_values": sorted_elements
         }
+        if self.tags: data["tags"] = self.tags
+        return data
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'TestMessage':
         vals = {int(k): TestCaseValue.from_dict(v) for k, v in data.get("element_values", {}).items()}
@@ -248,7 +251,8 @@ class TestMessage:
             name=data.get("name", ""),
             template_name=data.get("template_name", ""),
             card_name=data.get("card_name", ""), 
-            element_values=vals
+            element_values=vals,
+            tags=data.get("tags", [])
         )
 
 @dataclass

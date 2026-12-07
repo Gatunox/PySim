@@ -1,0 +1,45 @@
+import unittest
+
+from core.models import TestMessage, TestSequence
+from lib.tags import parse_tags, sequence_tags, sequences_with_tags, all_tags
+
+
+def _tm(name, *tags):
+    return TestMessage(name=name, template_name="t", tags=list(tags))
+
+
+class TestTags(unittest.TestCase):
+    def setUp(self):
+        self.messages = [_tm("purchase emv", "COMPRA", "EMV"), _tm("purchase ecomm", "COMPRA", "NO PRESENCIAL"),
+                         _tm("reversal", "REVERSO"), _tm("untagged")]
+        self.sequences = [TestSequence("a.b.emv", ["purchase emv"]),
+                          TestSequence("a.b.ecomm_reversal", ["purchase ecomm", "reversal"]),
+                          TestSequence("a.c.plain", ["untagged", "missing message"])]
+
+    def test_parse(self):
+        self.assertEqual(parse_tags(" compra,  no   presencial ,emv,COMPRA,, "), ["COMPRA", "NO PRESENCIAL", "EMV"])
+        self.assertEqual(parse_tags(""), [])
+
+    def test_sequence_tags_join_its_messages(self):
+        self.assertEqual(sequence_tags(self.sequences[1], self.messages), {"COMPRA", "NO PRESENCIAL", "REVERSO"})
+        self.assertEqual(sequence_tags(self.sequences[2], self.messages), set())
+
+    def test_search_needs_every_tag(self):
+        names = lambda tags: [s.name for s in sequences_with_tags(self.sequences, self.messages, tags)]
+        self.assertEqual(names(["COMPRA"]), ["a.b.ecomm_reversal", "a.b.emv"])
+        self.assertEqual(names(["COMPRA", "EMV"]), ["a.b.emv"])
+        self.assertEqual(names(["COMPRA", "REVERSO"]), ["a.b.ecomm_reversal"])  # tags from different steps
+        self.assertEqual(names(["EMV", "REVERSO"]), [])
+
+    def test_all_tags(self):
+        self.assertEqual(all_tags(self.messages), ["COMPRA", "EMV", "NO PRESENCIAL", "REVERSO"])
+
+    def test_round_trip(self):
+        tm = _tm("x", "EMV")
+        self.assertEqual(TestMessage.from_dict(tm.to_dict()).tags, ["EMV"])
+        self.assertNotIn("tags", _tm("y").to_dict())  # untagged messages keep their JSON as before
+        self.assertEqual(TestMessage.from_dict({"name": "old", "template_name": "t"}).tags, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

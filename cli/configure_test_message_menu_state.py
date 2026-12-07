@@ -141,7 +141,8 @@ class ConfigureTestMessageMenuState(State):
             body = [
                 f" Name: {test_message.name}",
                 f" Template: {template_name}",
-                f" Card: {test_message.card_name or 'None'}"
+                f" Card: {test_message.card_name or 'None'}",
+                f" Tags: {', '.join(test_message.tags) or 'None'}"
             ]
             for key in keys_on_page:
                 body.append(display_elements[key])
@@ -169,7 +170,8 @@ class ConfigureTestMessageMenuState(State):
 
     def _start_modify(self, context, test_message: TestMessage, index: int):
         context.editing_manager = context.test_message_manager
-        context.editing_item_index = index
+        # the index in the whole list, which is what saving uses (the one passed in is the index in the sorted list shown)
+        context.editing_item_index = context.test_message_manager.data.index(test_message)
         context.active_work_in_progress = copy.deepcopy(test_message)
         context.get_state('CreateTestMessageState').is_editing = True
         return context.get_state('CreateTestMessageState')

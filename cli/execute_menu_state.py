@@ -3,6 +3,7 @@ import math
 import sys
 import time
 import select
+import textwrap
 
 try:
     import msvcrt
@@ -18,6 +19,7 @@ from lib.iso_message import ISOMessage
 from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message
 from lib import subfields
+from lib.tags import parse_tags, all_tags, sequences_with_tags
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
 from lib.exceptions import MessageGenerationError
@@ -42,6 +44,7 @@ class ExecuteMenuState(State):
     def _reset_state(self):
         self.phase = 0; self.error = ""; self.list_page = 0
         self.selected_group = None; self.selected_subgroup = None; self.active_sequence = None
+        self.search_tags = []  # set while browsing the sequences found by tags (phase 5)
         self.timeout_option = 'default'; self.custom_timeout = 30; self.step_statuses = {}
         self.is_cancelled = False; self.step_list_page = 0
         self.execution_page = 0; self.active_wait_index = None; self.wait_start_time = None; self.wait_timeout = None
@@ -87,14 +90,15 @@ class ExecuteMenuState(State):
             elif self.phase == 2: self._phase_select_sequence(context)
             elif self.phase == 3: self._phase_configure_run(context)
             elif self.phase == 4: self._phase_execute(context); return context.back_to_previous_state()
+            elif self.phase == 5: self._phase_select_by_tags(context)
             else: return context.back_to_previous_state()
 
-    def _render_selection_list(self, context, title, items, page_info_text, prompt_text):
+    def _render_selection_list(self, context, title, items, page_info_text, prompt_text, action_hint=None):
         pages = math.ceil(len(items) / ui.page_size(10)) or 1; start = self.list_page * ui.page_size(10)
         on_page = items[start : start + ui.page_size(10)]; body = [f"  {i+1}. {item}" for i, item in enumerate(on_page, start=start)]
         nav = "[P]rev Page  [N]ext Page" if pages > 1 else None; cmds = [nav, "[B]ack"]; page_info = page_info_text
         p_text = f"Page {self.list_page + 1}/{pages}" if pages > 1 else ""
-        return self._render_screen(context, title, body, cmds, page_info, prompt_text, body_top_right_text=p_text)
+        return self._render_screen(context, title, body, cmds, page_info, prompt_text, body_top_right_text=p_text, action_hint=action_hint)
 
     def _handle_list_choice(self, choice_str, items):
         if choice_str.lower() == 'b': return 'back'
@@ -117,7 +121,12 @@ class ExecuteMenuState(State):
             return
         groups = sorted(set(s.name.split('.')[0] for s in all_sequences if '.' in s.name))
         title = "Select Group"
-        choice = self._render_selection_list(context, title, groups, "Select Group", "Enter number or command: ").lower()
+        choice = self._render_selection_list(context, title, groups, "Select Group", "Enter number or command: ",
+                                             action_hint="Actions: /tags (find sequences by tags)").lower()
+        if choice in ('/t', '/tags'):
+            tags = self._ask_tags(context)
+            if tags: self.search_tags = tags; self.list_page = 0; self.phase = 5
+            return
         if (selected := self._handle_list_choice(choice, groups)) == 'back':
             self.phase = -1
         elif selected is not None:
@@ -144,6 +153,28 @@ class ExecuteMenuState(State):
         elif selected is not None:
             self.active_sequence = selected; self.phase = 3
 
+    def _ask_tags(self, context) -> list[str]:
+        """Asks for the tags to look for, showing the ones in use."""
+        in_use = all_tags(context.test_message_manager.data)
+        body = ["  Tags in use:", ""] + ["    " + line for line in textwrap.wrap(", ".join(in_use) or "None", ui.columns - 6)]
+        text = self._render_screen(context, "Find Sequences by Tags", body, ["[B]ack"], "Find by Tags",
+                                   "Enter tags separated by commas: ", action_hint="A sequence is listed when its test messages carry all the tags.")
+        return [] if text.lower() == 'b' else parse_tags(text)
+
+    @trace_calls
+    def _phase_select_by_tags(self, context):
+        sequences = sequences_with_tags(context.test_sequence_manager.data, context.test_message_manager.data, self.search_tags)
+        title = [f"Tags: {', '.join(self.search_tags)}", f"└─ {len(sequences)} sequence(s) found"]
+        choice = self._render_selection_list(context, title, [f"{s.name} ({len(s.steps)} steps)" for s in sequences],
+                                             "Select Sequence", "Enter number or command: ", action_hint="Actions: /tags (new search)").lower()
+        if choice in ('/t', '/tags'):
+            if tags := self._ask_tags(context): self.search_tags = tags; self.list_page = 0
+            return
+        if (selected := self._handle_list_choice(choice, sequences)) == 'back':
+            self.list_page = 0; self.phase = 0; self.search_tags = []
+        elif selected is not None:
+            self.active_sequence = selected; self.phase = 3
+
     @trace_calls
     def _phase_configure_run(self, context):
         body = ["  Configuration Options:", "", f"    1. Role: {self.execution_role.capitalize()}", f"    2. Timeout: {self.timeout_option.capitalize()}{f' ({self.custom_timeout}s)' if self.timeout_option == 'custom' else ''}", ""]
@@ -159,7 +190,7 @@ class ExecuteMenuState(State):
         cmds = ["[R]un Sequence", nav, "[B]ack"]; page_info = "Configure"; prompt = "Enter number or command: "
         hint = f"Run it several times with R <times>, up to {MAX_REPETITIONS} (e.g. R 3)."
         choice = self._render_screen(context, None, body, cmds, page_info, prompt, action_hint=hint).lower()
-        if choice == 'b': self.phase = 2; self.step_list_page = 0; return
+        if choice == 'b': self.phase = 5 if self.search_tags else 2; self.step_list_page = 0; return
         if choice in ('p', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
         if choice in ('n', 'next') and self.step_list_page < pages - 1: self.step_list_page += 1; return
         words = choice.split()

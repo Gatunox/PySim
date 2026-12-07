@@ -124,7 +124,9 @@ A test message says **how each DE of a template is filled**. **6. Test Messages 
 
 1. **Template:** pick one. The test message gets its DEs.
 2. **Name:** unique, for example `purchase 100.00 request`.
-3. **Data elements:** type a DE number to set its content. `/add` and `/delete` add a DE that is not in the template or remove one.
+3. **Data elements:** type a DE number to set its content. `/add` and `/delete` add a DE that is not in the template or remove one. `/tags` sets the test message's tags.
+
+**Tags** describe what a test message tests, for example `COMPRA`, `INTERNACIONAL`, `NO PRESENCIAL`, `EMV`. Type them separated by commas: they are saved in upper case, and the screen lists the tags already in use so you can reuse them. An empty line keeps the current tags, and `-` clears them. They are what you search sequences by.
 
 In each DE's screen, `/Content` chooses where the value comes from. A DE only offers the contents allowed for it:
 
@@ -158,6 +160,8 @@ PySim pairs the steps by their MTI:
 
 A response must carry its request's STAN (DE-11), so DE-11 is always compared.
 
+**Finding sequences by tags.** With many sequences, `/tags` on the groups screen asks for tags, separated by commas, and lists the sequences whose test messages carry **all** of them, by full name. For example, `COMPRA, EMV` lists only the sequences that have both. The tags can come from different steps of the sequence. From the list you can view a sequence and modify it, or `/tags` again for a new search. A sequence's tags appear when you view it.
+
 ### Connections
 
 **Main menu -> 3. Connections -> 2. Configure** adds, changes or deletes connections, in five steps:
@@ -172,7 +176,7 @@ Then **1. Connect** with it. Only one connection is open at a time, and the top 
 
 ### Running a sequence
 
-**1. Execute Tests**, then pick the group, subgroup and sequence. Before running:
+**1. Execute Tests**, then pick the group, subgroup and sequence, or `/tags` to find it by its tags, as in Test sequences. Before running:
 
 - **1. Role:**
   - **Acquirer** sends each request and checks the response.
@@ -211,6 +215,7 @@ The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows t
   - `RANDOM`: a random value.
   - From a card: PAN, track 2, expiry and so on.
   - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
+- **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and sequences can be found by them, in Execute and in Configure.
 - **Test sequences** chain test messages into request/response exchanges:
   - Responses are checked against what was expected: Pass, Warning (missing or extra DEs) or Fail (different MTI or values).
   - A sequence can be run up to 10 times in a row.
