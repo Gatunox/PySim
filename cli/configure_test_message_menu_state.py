@@ -7,6 +7,7 @@ from core.models import TestMessage
 from core.types import TestCaseValueType
 from lib.log import get_logger, trace_calls
 from lib.definitions import get_definitions
+from lib.tags import parse_tags, all_tags
 
 logger = get_logger(__name__)
 
@@ -17,6 +18,7 @@ class ConfigureTestMessageMenuState(State):
     @trace_calls
     def __init__(self):
         self._reset_state()
+        self.tag_filter = []  # only messages with all these tags are listed; kept while you edit them
 
     def _reset_state(self):
         self.error = ""
@@ -168,6 +170,18 @@ class ConfigureTestMessageMenuState(State):
                 continue  # Redraw with updated page
             self.error = "Invalid command."
 
+    def _ask_tag_filter(self, context):
+        """Sets the tags the list is filtered by; an empty line shows every test message again."""
+        in_use = ", ".join(all_tags(context.test_message_manager.data)) or "None"
+        width = ui.columns - 6
+        body = ["  Tags in use:", ""] + [f"    {in_use[i:i + width]}" for i in range(0, len(in_use), width)]
+        text = self._render_screen(context, "Filter Test Messages by Tags", body, ["[B]ack"], "Filter by Tags",
+                                   "Enter tags separated by commas (Enter shows all): ",
+                                   action_hint="Only the test messages with all the tags are listed.")
+        if text.strip().lower() != "b":
+            self.tag_filter = parse_tags(text)
+            self.test_message_list_page = 0
+
     def _start_modify(self, context, test_message: TestMessage, index: int):
         context.editing_manager = context.test_message_manager
         # the index in the whole list, which is what saving uses (the one passed in is the index in the sorted list shown)
@@ -184,21 +198,21 @@ class ConfigureTestMessageMenuState(State):
         self._reset_state()
         while True:
             self.error = ""
-            test_messages = sorted(context.test_message_manager.data, key=lambda t: t.name)
-            title = "Manage Test Messages"
+            test_messages = sorted((t for t in context.test_message_manager.data if set(self.tag_filter) <= set(t.tags)), key=lambda t: t.name)
+            title = f"Manage Test Messages - Tags: {', '.join(self.tag_filter)}"[:ui.columns] if self.tag_filter else "Manage Test Messages"
             total_pages = math.ceil(len(test_messages) / ui.page_size(10)) or 1
             start_index = self.test_message_list_page * ui.page_size(10)
             test_messages_on_page = test_messages[start_index : start_index + ui.page_size(10)]
             body_content = []
             if not test_messages:
-                body_content.append("\n No test messages exist.")
-                action_hint = "Actions: /new"
+                body_content.append("\n No test messages have all these tags." if self.tag_filter else "\n No test messages exist.")
+                action_hint = "Actions: /new /tags" if self.tag_filter else "Actions: /new"
             else:
                 body_content.extend([
                     f" {i+1}. {template.message_format if (template := next((tpl for tpl in context.message_template_manager.data if tpl.name == t.template_name), None)) else 'Unknown'} - {template.mti if template else 'Unknown'} - {t.name}" 
                     for i, t in enumerate(test_messages_on_page, start=start_index)
                 ])
-                action_hint = "Actions: /new /modify /copy /delete"
+                action_hint = "Actions: /new /modify /copy /delete /tags"
             pagination_text = f"Page {self.test_message_list_page + 1}/{total_pages}" if total_pages > 1 else ""
             nav_cmds = []
             if self.test_message_list_page > 0: nav_cmds.append("<")
@@ -217,6 +231,9 @@ class ConfigureTestMessageMenuState(State):
                 continue
             if choice.startswith('/'):
                 command = choice[1:]
+                if command in ['t', 'tags']:
+                    self._ask_tag_filter(context)
+                    continue
                 if command in ['n', 'new']:
                     context.editing_manager = None
                     context.active_work_in_progress = TestMessage(name="", template_name="", card_name="", element_values={})

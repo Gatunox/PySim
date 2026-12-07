@@ -128,6 +128,8 @@ A test message says **how each DE of a template is filled**. **6. Test Messages 
 
 **Tags** describe what a test message tests, for example `COMPRA`, `INTERNACIONAL`, `NO PRESENCIAL`, `EMV`. Type them separated by commas: they are saved in upper case, and the screen lists the tags already in use so you can reuse them. An empty line keeps the current tags, and `-` clears them. They are what you search sequences by.
 
+In the test message list, `/tags` filters it: only the test messages with all the tags typed are listed, and the title shows the filter. The filter stays while you modify messages, and Enter on an empty line shows every test message again. It also applies when you pick a test message to add to a sequence.
+
 In each DE's screen, `/Content` chooses where the value comes from. A DE only offers the contents allowed for it:
 
 | Content | The value is | Typical DEs |
@@ -215,7 +217,7 @@ The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows t
   - `RANDOM`: a random value.
   - From a card: PAN, track 2, expiry and so on.
   - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
-- **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and sequences can be found by them, in Execute and in Configure.
+- **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and both test messages and sequences can be filtered by them.
 - **Test sequences** chain test messages into request/response exchanges:
   - Responses are checked against what was expected: Pass, Warning (missing or extra DEs) or Fail (different MTI or values).
   - A sequence can be run up to 10 times in a row.
