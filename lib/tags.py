@@ -33,14 +33,17 @@ def all_tags(test_messages) -> list[str]:
 def edit_tags(current: list[str], text: str) -> list[str]:
     """Adds the tags typed and removes the ones typed with a leading '-': "EMV, -DEMO" adds EMV and removes DEMO.
 
-    A lone '-' removes them all.
+    '-2' removes the second tag of `current`. A lone '-' removes them all.
     """
     if text.strip() == "-":
         return []
     tags = list(current)
+    by_number = {str(n): tag for n, tag in enumerate(current, 1)}
     for item in text.split(","):
         item = item.strip()
         remove = item.startswith("-")
+        if remove and item[1:].strip() in by_number:
+            item = "-" + by_number[item[1:].strip()]
         for tag in parse_tags(item[1:] if remove else item):
             if remove and tag in tags:
                 tags.remove(tag)

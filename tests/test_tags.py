@@ -40,6 +40,8 @@ class TestTags(unittest.TestCase):
         self.assertEqual(edit_tags(["DEMO", "TEST"], "EMV, - test, -missing, demo"), ["DEMO", "EMV"])
         self.assertEqual(edit_tags(["DEMO", "TEST"], "-"), [])
         self.assertEqual(edit_tags(["NO PRESENCIAL"], "-no  presencial"), [])
+        self.assertEqual(edit_tags(["DEMO", "TEST", "EMV"], "-2, x"), ["DEMO", "EMV", "X"])
+        self.assertEqual(edit_tags(["DEMO"], "-5"), ["DEMO"])  # no 5th tag and no tag called 5
 
     def test_wrap_keeps_tags_whole_and_within_width(self):
         tags = ["NO PRESENCIAL", "TARJETA DE DEBITO", "EMV", "AUTORIZACION PARCIAL", "CUOTAS SIN INTERES"]

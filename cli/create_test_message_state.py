@@ -1,6 +1,7 @@
 import inspect
 import logging
 import math
+import textwrap
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
 from core.models import TestMessage, TestCaseValue, TestCaseValueType
@@ -689,14 +690,27 @@ class CreateTestMessageState(State):
         return lines
 
     def _edit_tags(self, context):
-        """Adds the tags typed and removes those typed with a leading '-'; a lone '-' removes them all."""
-        in_use = all_tags(context.test_message_manager.data)
-        print(f"\nCurrent tags: {', '.join(self.temp_data['tags']) or 'None'}")
-        print(f"Tags in use:  {', '.join(in_use) or 'None'}")
-        print("Type tags to add and -TAG to remove one, separated by commas (e.g. EMV, -DEMO); '-' alone removes them all.")
-        text = input("Tags: ").strip()
-        if text:
-            self.temp_data["tags"] = edit_tags(self.temp_data["tags"], text)
+        """A screen to edit the test message's tags: type tags to add them, -TAG or -<number> to remove one."""
+        self.error = ""
+        while True:
+            tags = self.temp_data["tags"]
+            keep = "\u00a0"  # keeps "1. NO PRESENCIAL" on one line when wrapping
+            numbered = "   ".join(f"{n}.{keep}{tag.replace(' ', keep)}" for n, tag in enumerate(tags, 1))
+            body = ["  Tags of this test message:"]
+            body += [line.replace(keep, " ") for line in textwrap.wrap(numbered, ui.columns, initial_indent="    ", subsequent_indent="    ")] or ["    None"]
+            others = [tag for tag in all_tags(context.test_message_manager.data) if tag not in tags]
+            if others:
+                body += ["", *tag_lines("  Other tags in use: ", others, ui.columns)]
+            room = ui.rows - 2 - 2  # under the title
+            body = body[:room]
+            hint = "Add: EMV, COMPRA   Remove: -EMV or -1   Remove all: -"
+            choice = self._render_screen(context, f"Tags of '{self.temp_data['name']}'"[:ui.columns], body, ["Back"],
+                                         "Configure Tags", "Enter tags or command: ", action_hint=hint)
+            if choice.strip().lower() in ["b", "back", ""]:
+                self.error = ""
+                return
+            self.temp_data["tags"] = edit_tags(tags, choice)
+            self.error = ""
 
     @trace_calls
     def _page_confirm(self, context):
