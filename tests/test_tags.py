@@ -1,7 +1,8 @@
 import unittest
 
 from core.models import TestMessage, TestSequence
-from lib.tags import parse_tags, sequence_tags, sequences_with_tags, all_tags, edit_tags, wrap_with_tags, tag_lines
+from lib.tags import parse_tags, sequence_tags, sequences_with_tags, all_tags, edit_tags, wrap_with_tags, tag_lines, fit_tag_lines
+from cli.ui import paginate_blocks
 
 
 def _tm(name, *tags):
@@ -54,6 +55,21 @@ class TestTags(unittest.TestCase):
         self.assertEqual(wrap_with_tags(" 1. short", [], 40, 4), [" 1. short"])
         self.assertEqual(tag_lines(" Tags: ", [], 40), [" Tags: None"])
         self.assertEqual(tag_lines(" Tags: ", ["A B", "C D"], 12), [" Tags: A B,", "       C D"])
+
+    def test_fit_sums_up_what_does_not_fit(self):
+        tags = [f"TAG {n:02d}" for n in range(1, 21)]
+        lines = fit_tag_lines(" Other: ", tags, 40, 2)
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(lines[-1].endswith(" tags"))
+        shown = sum(line.count("TAG ") for line in lines)
+        self.assertIn(f"+{20 - shown} tags", lines[-1])
+        self.assertEqual(fit_tag_lines(" Other: ", ["A", "B"], 40, 2), [" Other: A, B"])
+        self.assertTrue(fit_tag_lines(" Other: ", ["AAAAAAAAAA", "BBBBBBBBBB"], 28, 1)[0].endswith("+1 tag"))
+
+    def test_paginate_blocks_never_splits_an_item(self):
+        self.assertEqual(paginate_blocks([["a"], ["b1", "b2"], ["c"]], 2), [["a"], ["b1", "b2"], ["c"]])
+        self.assertEqual(paginate_blocks([["a"], ["b"], ["c"]], 2), [["a", "b"], ["c"]])
+        self.assertEqual(paginate_blocks([], 5), [[]])
 
     def test_round_trip(self):
         tm = _tm("x", "EMV")

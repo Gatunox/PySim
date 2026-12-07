@@ -36,3 +36,17 @@ class ScreenSize:
 
 
 ui = ScreenSize()
+
+
+def paginate_blocks(blocks: list[list[str]], rows: int) -> list[list[str]]:
+    """Splits items that take one or more lines each into pages of at most `rows` lines, never splitting an item.
+
+    Always returns at least one page.
+    """
+    pages, page = [], []
+    for block in blocks:
+        if page and len(page) + len(block) > rows:
+            pages.append(page); page = []
+        page.extend(block)
+    pages.append(page)
+    return pages

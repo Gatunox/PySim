@@ -52,15 +52,24 @@ def edit_tags(current: list[str], text: str) -> list[str]:
     return tags
 
 
-def wrap_with_tags(text: str, tags: list[str], width: int, indent: int) -> list[str]:
+def wrap_with_tags(text: str, tags: list[str], width: int, indent: int, max_lines: int = 0) -> list[str]:
     """`text [TAG, TAG]` split into lines of at most `width`; later lines start with `indent` spaces.
 
-    A tag is never split across lines unless it is wider than a whole line.
+    A tag is never split across lines unless it is wider than a whole line. With `max_lines`, the tags that
+    do not fit in that many lines are summed up as '+N tags' at the end.
     """
-    keep = " "  # holds a tag's words together while wrapping
-    full = f"{text} [{', '.join(tag.replace(' ', keep) for tag in tags)}]" if tags else text
-    lines = textwrap.wrap(full, width, subsequent_indent=" " * indent, break_on_hyphens=False) or [""]
-    return [line.replace(keep, " ") for line in lines]
+    def wrap(shown: list[str]) -> list[str]:
+        keep = "\u00a0"  # holds a tag's words together while wrapping
+        full = f"{text} [{', '.join(tag.replace(' ', keep) for tag in shown)}]" if shown else text
+        lines = textwrap.wrap(full, width, subsequent_indent=" " * indent, break_on_hyphens=False) or [""]
+        return [line.replace(keep, " ") for line in lines]
+
+    lines, shown = wrap(tags), len(tags)
+    while max_lines and len(lines) > max_lines and shown > 0:
+        shown -= 1
+        hidden = len(tags) - shown
+        lines = wrap(tags[:shown] + [f"+{hidden} tag{'' if hidden == 1 else 's'}"])
+    return lines
 
 
 def tag_lines(label: str, tags: list[str], width: int) -> list[str]:
@@ -68,3 +77,13 @@ def tag_lines(label: str, tags: list[str], width: int) -> list[str]:
     keep = " "
     text = label + (", ".join(tag.replace(" ", keep) for tag in tags) or "None")
     return [line.replace(keep, " ") for line in textwrap.wrap(text, width, subsequent_indent=" " * len(label), break_on_hyphens=False)]
+
+
+def fit_tag_lines(label: str, tags: list[str], width: int, max_lines: int) -> list[str]:
+    """tag_lines in at most `max_lines` lines: the tags that do not fit are summed up as '+N tags' at the end."""
+    lines = tag_lines(label, tags, width)
+    shown = len(tags)
+    while len(lines) > max_lines and shown > 0:
+        shown -= 1
+        lines = tag_lines(label, tags[:shown] + [f"+{len(tags) - shown} tag{'' if len(tags) - shown == 1 else 's'}"], width)
+    return lines[:max_lines]

@@ -181,7 +181,7 @@ class ConfigureTestMessageMenuState(State):
             template = next((tpl for tpl in context.message_template_manager.data if tpl.name == t.template_name), None)
             number = f" {i+1}. "
             text = f"{number}{template.message_format if template else 'Unknown'} - {template.mti if template else 'Unknown'} - {t.name}"
-            lines = wrap_with_tags(text, t.tags, width, len(number))
+            lines = wrap_with_tags(text, t.tags, width, len(number), 3)  # the rest are summed up as +N tags
             if page and len(page) + len(lines) > rows:
                 pages.append(page); page = []
             page.extend(lines)

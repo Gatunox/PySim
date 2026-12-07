@@ -2,10 +2,10 @@ import logging
 import math
 import copy
 from .State import State, clear_screen_full as clear_screen
-from .ui import ui
+from .ui import ui, paginate_blocks
 from core.models import TestSequence
 from lib.log import get_logger, trace_calls
-from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags, tag_lines
+from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags, tag_lines, wrap_with_tags
 
 logger = get_logger(__name__)
 
@@ -341,17 +341,16 @@ class ConfigureSequenceMenuState(State):
     def _show_sequences(self, context):
         while True:
             sequences = sorted([seq for seq in context.test_sequence_manager.data if seq.name.startswith(f"{self.current_group}.{self.current_subgroup}.")], key=lambda s: s.name)
-            total_pages = math.ceil(len(sequences) / ui.page_size(9)) or 1
+            pages = self._sequence_pages(context, sequences, lambda seq: seq.name.split('.')[-1])
+            total_pages = len(pages)
             self.list_page = min(self.list_page, total_pages - 1)
-            start = self.list_page * ui.page_size(9)
-            sequences_on_page = sequences[start : start + ui.page_size(9)]
             title = f"Manage Test Sequences - {self.current_group}.{self.current_subgroup}"
             body = []
             if not sequences:
                 body.append(" No sequences exist.")
             else:
                 body.append("  Available Sequences:")
-                body.extend([f"    {i+1}. {seq.name.split('.')[-1]}" for i, seq in enumerate(sequences_on_page, start=start)])
+                body.extend(pages[self.list_page])
             nav_cmds = ["< >"] if total_pages > 1 else []
             commands = [" | ".join(nav_cmds), "[B]ack"]
             page_info = "Select Sequence"
@@ -424,6 +423,15 @@ class ConfigureSequenceMenuState(State):
                 self.error = "Invalid input."
             continue
 
+    @staticmethod
+    def _sequence_pages(context, sequences, label) -> list[list[str]]:
+        """The numbered sequences, each with its tags (on more lines when they do not fit), in pages that fit
+        under the title and the list's heading."""
+        width = ui.columns - len(" Page 99/99")  # the heading line also holds the page number
+        blocks = [wrap_with_tags(f"    {i+1}. {label(seq)}", sorted(sequence_tags(seq, context.test_message_manager.data)), width, len(f"    {i+1}. "), 3)
+                  for i, seq in enumerate(sequences)]
+        return paginate_blocks(blocks, max(1, ui.rows - 2 - 2 - 1))
+
     def _ask_tags(self, context) -> list[str]:
         """Asks for the tags to look for, showing the ones in use."""
         body = ["  Tags in use:", ""] + tag_lines("    ", all_tags(context.test_message_manager.data), ui.columns)
@@ -437,11 +445,11 @@ class ConfigureSequenceMenuState(State):
         page = 0
         while tags:
             sequences = sequences_with_tags(context.test_sequence_manager.data, context.test_message_manager.data, tags)
-            total_pages = math.ceil(len(sequences) / ui.page_size(9)) or 1
+            pages = self._sequence_pages(context, sequences, lambda seq: seq.name)
+            total_pages = len(pages)
             page = min(page, total_pages - 1)
-            start = page * ui.page_size(9)
             body = [f"  {len(sequences)} sequence(s) found:"]
-            body.extend([f"    {i+1}. {seq.name}"[:ui.columns] for i, seq in enumerate(sequences[start : start + ui.page_size(9)], start=start)])
+            body.extend(pages[page])
             pagination_text = f"Page {page + 1}/{total_pages}" if total_pages > 1 else ""
             commands = ["< >" if total_pages > 1 else "", "[B]ack"]
             choice = self._render_screen(context, f"Tags: {', '.join(tags)}", body, commands, "Find by Tags",

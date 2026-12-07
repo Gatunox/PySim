@@ -16,7 +16,7 @@ from lib.validators import (
 )
 from lib.log import get_logger, trace_calls
 from lib import subfields
-from lib.tags import edit_tags, all_tags, tag_lines
+from lib.tags import edit_tags, all_tags, tag_lines, fit_tag_lines
 from lib.exceptions import MessageGenerationError
 
 logger = get_logger(__name__)
@@ -663,6 +663,22 @@ class CreateTestMessageState(State):
                 self.error = f"Error: Invalid input."
             continue
 
+    def _view_all_tags(self, context):
+        """Every tag in use, in alphabetical order, one per line and page by page."""
+        tags = all_tags(context.test_message_manager.data)
+        per_page = max(1, ui.rows - 2 - 2 - 1)  # under the title and the heading line
+        total_pages = max(1, math.ceil(len(tags) / per_page))
+        page = 0
+        self.error = ""
+        while True:
+            body = [f"  {len(tags)} tag(s) in use:"] + [f"    {tag}" for tag in tags[page * per_page:(page + 1) * per_page]]
+            pagination_text = f"Page {page + 1}/{total_pages}" if total_pages > 1 else ""
+            choice = self._render_screen(context, "All Tags in Use", body, ["< >" if total_pages > 1 else "", "Back"],
+                                         "View Tags", "Enter command: ", body_top_right_text=pagination_text).strip().lower()
+            if choice == "<" and page > 0: page -= 1
+            elif choice == ">" and page < total_pages - 1: page += 1
+            elif choice in ["b", "back", ""]: return
+
     def _element_lines(self, defs, de_num: int) -> list[str]:
         """The lines that show one DE in step 3: its name and content, and its value on more lines when long."""
         lines = []
@@ -696,19 +712,22 @@ class CreateTestMessageState(State):
             tags = self.temp_data["tags"]
             keep = "\u00a0"  # keeps "1. NO PRESENCIAL" on one line when wrapping
             numbered = "   ".join(f"{n}.{keep}{tag.replace(' ', keep)}" for n, tag in enumerate(tags, 1))
+            room = ui.rows - 2 - 2  # under the title
             body = ["  Tags of this test message:"]
             body += [line.replace(keep, " ") for line in textwrap.wrap(numbered, ui.columns, initial_indent="    ", subsequent_indent="    ")] or ["    None"]
             others = [tag for tag in all_tags(context.test_message_manager.data) if tag not in tags]
-            if others:
-                body += ["", *tag_lines("  Other tags in use: ", others, ui.columns)]
-            room = ui.rows - 2 - 2  # under the title
+            if others:  # in the lines left; the rest are summed up as +N tags, and /view lists them all
+                body = body[:room - 2] + ["", *fit_tag_lines("  Other tags in use: ", others, ui.columns, room - len(body[:room - 2]) - 1)]
             body = body[:room]
-            hint = "Add: EMV, COMPRA   Remove: -EMV or -1   Remove all: -"
+            hint = "Add: EMV, COMPRA   Remove: -EMV or -1   Remove all: -   All tags: /view"
             choice = self._render_screen(context, f"Tags of '{self.temp_data['name']}'"[:ui.columns], body, ["Back"],
                                          "Configure Tags", "Enter tags or command: ", action_hint=hint)
             if choice.strip().lower() in ["b", "back", ""]:
                 self.error = ""
                 return
+            if choice.strip().lower() in ["/v", "/view"]:
+                self._view_all_tags(context)
+                continue
             self.temp_data["tags"] = edit_tags(tags, choice)
             self.error = ""
 

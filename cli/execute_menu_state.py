@@ -11,7 +11,7 @@ except ImportError:
     msvcrt = None
 
 from .State import State, clear_screen_full as clear_screen
-from .ui import ui
+from .ui import ui, paginate_blocks
 from core.models import TestMessage
 from lib.message_generator import MessageGenerator
 from lib.transaction_logger import log_transaction
@@ -19,7 +19,7 @@ from lib.iso_message import ISOMessage
 from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message
 from lib import subfields
-from lib.tags import parse_tags, all_tags, sequences_with_tags
+from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
 from lib.exceptions import MessageGenerationError
@@ -29,6 +29,7 @@ logger = get_logger(__name__)
 EXECUTION_STEPS_PER_PAGE = 8  # at the minimum screen height; more rows show more steps
 CONFIG_STEPS_PER_PAGE = 7
 MAX_REPETITIONS = 10
+MAX_ITEM_LINES = 3  # a sequence with its tags takes at most this many lines in a list; the rest are +N tags
 
 class ExecuteMenuState(State):
     """A multi-phase state for selecting and executing a test sequence."""
@@ -44,6 +45,7 @@ class ExecuteMenuState(State):
     def _reset_state(self):
         self.phase = 0; self.error = ""; self.list_page = 0
         self.selected_group = None; self.selected_subgroup = None; self.active_sequence = None
+        self.list_pages = 1  # pages of the list last drawn
         self.search_tags = []  # set while browsing the sequences found by tags (phase 5)
         self.timeout_option = 'default'; self.custom_timeout = 30; self.step_statuses = {}
         self.is_cancelled = False; self.step_list_page = 0
@@ -93,9 +95,15 @@ class ExecuteMenuState(State):
             elif self.phase == 5: self._phase_select_by_tags(context)
             else: return context.back_to_previous_state()
 
-    def _render_selection_list(self, context, title, items, page_info_text, prompt_text, action_hint=None):
-        pages = math.ceil(len(items) / ui.page_size(10)) or 1; start = self.list_page * ui.page_size(10)
-        on_page = items[start : start + ui.page_size(10)]; body = [f"  {i+1}. {item}" for i, item in enumerate(on_page, start=start)]
+    def _render_selection_list(self, context, title, items, page_info_text, prompt_text, action_hint=None, tags=None):
+        """Numbered items, each followed by its tags (tags[i]) when given; long ones go on to the next lines.
+        Pages hold the lines that fit under the title."""
+        width = ui.columns - len(" Page 99/99")  # the first line of a page also holds the page number
+        blocks = [wrap_with_tags(f"  {i+1}. {item}", tags[i] if tags else [], width, len(f"  {i+1}. "), MAX_ITEM_LINES) for i, item in enumerate(items)]
+        title_lines = (len(title) if isinstance(title, list) else 1) + 1 if title else 0
+        page_list = paginate_blocks(blocks, max(1, ui.rows - 2 - title_lines))
+        self.list_pages = pages = len(page_list); self.list_page = min(self.list_page, pages - 1)
+        body = page_list[self.list_page]
         nav = "[P]rev Page  [N]ext Page" if pages > 1 else None; cmds = [nav, "[B]ack"]; page_info = page_info_text
         p_text = f"Page {self.list_page + 1}/{pages}" if pages > 1 else ""
         return self._render_screen(context, title, body, cmds, page_info, prompt_text, body_top_right_text=p_text, action_hint=action_hint)
@@ -103,7 +111,7 @@ class ExecuteMenuState(State):
     def _handle_list_choice(self, choice_str, items):
         if choice_str.lower() == 'b': return 'back'
         if choice_str in ['p', 'prev'] and self.list_page > 0: self.list_page -= 1; return None
-        if choice_str in ['n', 'next'] and self.list_page < math.ceil(len(items) / ui.page_size(10)) - 1: self.list_page += 1; return None
+        if choice_str in ['n', 'next'] and self.list_page < self.list_pages - 1: self.list_page += 1; return None
         try:
             index = int(choice_str) - 1
             if 0 <= index < len(items):
@@ -147,11 +155,16 @@ class ExecuteMenuState(State):
         prefix = f"{self.selected_group}.{self.selected_subgroup}."
         sequences = sorted([s for s in context.test_sequence_manager.data if s.name.startswith(prefix)], key=lambda s: s.name)
         title = [f"Group: {self.selected_group}", f"└─ Sub-Group: {self.selected_subgroup}", "   └─ Select a Sequence"]
-        choice = self._render_selection_list(context, title, [f"{s.name.replace(prefix, '')} ({len(s.steps)} steps)" for s in sequences], "Select Sequence", "Enter number or command: ").lower()
+        choice = self._render_selection_list(context, title, [f"{s.name.replace(prefix, '')} ({len(s.steps)} steps)" for s in sequences], "Select Sequence", "Enter number or command: ",
+                                             tags=self._tags_of(context, sequences)).lower()
         if (selected := self._handle_list_choice(choice, sequences)) == 'back':
             self.list_page = 0; self.phase = 1; self.selected_subgroup = None
         elif selected is not None:
             self.active_sequence = selected; self.phase = 3
+
+    @staticmethod
+    def _tags_of(context, sequences) -> list[list[str]]:
+        return [sorted(sequence_tags(s, context.test_message_manager.data)) for s in sequences]
 
     def _ask_tags(self, context) -> list[str]:
         """Asks for the tags to look for, showing the ones in use."""
@@ -166,7 +179,8 @@ class ExecuteMenuState(State):
         sequences = sequences_with_tags(context.test_sequence_manager.data, context.test_message_manager.data, self.search_tags)
         title = [f"Tags: {', '.join(self.search_tags)}", f"└─ {len(sequences)} sequence(s) found"]
         choice = self._render_selection_list(context, title, [f"{s.name} ({len(s.steps)} steps)" for s in sequences],
-                                             "Select Sequence", "Enter number or command: ", action_hint="Actions: /tags (new search)").lower()
+                                             "Select Sequence", "Enter number or command: ", action_hint="Actions: /tags (new search)",
+                                             tags=self._tags_of(context, sequences)).lower()
         if choice in ('/t', '/tags'):
             if tags := self._ask_tags(context): self.search_tags = tags; self.list_page = 0
             return
