@@ -19,7 +19,7 @@ from lib.iso_message import ISOMessage
 from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message
 from lib import subfields
-from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags
+from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags, fit_tag_lines
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
 from lib.exceptions import MessageGenerationError
@@ -27,7 +27,6 @@ from lib.exceptions import MessageGenerationError
 logger = get_logger(__name__)
 
 EXECUTION_STEPS_PER_PAGE = 8  # at the minimum screen height; more rows show more steps
-CONFIG_STEPS_PER_PAGE = 7
 MAX_REPETITIONS = 10
 MAX_ITEM_LINES = 3  # a sequence with its tags takes at most this many lines in a list; the rest are +N tags
 
@@ -192,7 +191,9 @@ class ExecuteMenuState(State):
     @trace_calls
     def _phase_configure_run(self, context):
         body = ["  Configuration Options:", "", f"    1. Role: {self.execution_role.capitalize()}", f"    2. Timeout: {self.timeout_option.capitalize()}{f' ({self.custom_timeout}s)' if self.timeout_option == 'custom' else ''}", ""]
-        steps = self.active_sequence.steps; per_page = ui.page_size(CONFIG_STEPS_PER_PAGE)
+        tags = sorted(sequence_tags(self.active_sequence, context.test_message_manager.data))
+        body[-1:-1] = fit_tag_lines("    Tags: ", tags, ui.columns, MAX_ITEM_LINES)
+        steps = self.active_sequence.steps; per_page = max(1, ui.rows - 2 - len(body) - 1)  # the lines left under the options and the steps heading
         pages = math.ceil(len(steps) / per_page) or 1; self.step_list_page = min(self.step_list_page, pages - 1)
         page_text = f"Page {self.step_list_page + 1}/{pages}" if pages > 1 else ""
         body.append(f"  Steps of {self.active_sequence.name}:".ljust(ui.columns - len(page_text)) + page_text)

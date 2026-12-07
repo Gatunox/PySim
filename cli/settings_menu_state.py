@@ -79,7 +79,7 @@ class SettingsMenuState(State):
                 self.error = "Invalid choice. Please try again."
 
     def _configure_max_rows(self, context):
-        value = self._read_size("max rows", ui.rows, MIN_ROWS, MAX_ROWS)
+        value = self._read_size("max rows", ui.max_rows, MIN_ROWS, MAX_ROWS)
         if value is not None:
             ui.rows = value; ui.save()
             self.error = f"Max rows set to {value}"

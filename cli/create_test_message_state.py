@@ -16,7 +16,7 @@ from lib.validators import (
 )
 from lib.log import get_logger, trace_calls
 from lib import subfields
-from lib.tags import edit_tags, all_tags, tag_lines, fit_tag_lines
+from lib.tags import edit_tags, all_tags, fit_tag_lines
 from lib.exceptions import MessageGenerationError
 
 logger = get_logger(__name__)
@@ -124,6 +124,9 @@ class CreateTestMessageState(State):
             }
             self.page = 1  # Start at name for copy
         breadcrumb = "Delete Test Message" if self.is_deleting else ("Modify Test Message" if self.is_editing else "Create Test Message")
+        if self.is_editing:  # the path names the message being modified, as the list shows it
+            template = next((t for t in context.message_template_manager.data if t.name == self.temp_data["template_name"]), None)
+            breadcrumb += f" > {template.message_format if template else 'Unknown'} - {template.mti if template else 'Unknown'} - {self.temp_data['name']}"
         context.add_breadcrumbs_menu(breadcrumb)
         context.add_previous_state(self)
         request_to_exit = False
@@ -254,7 +257,7 @@ class CreateTestMessageState(State):
             # Display template.required_elements plus user-added elements, excluding deleted elements
             element_nums = sorted(set(template.required_elements).union(self.temp_data["element_values"].keys()) - self.deleted_elements)
             title = f"Step 3 of 3: Configure {len(element_nums)} Data Elements"
-            header = [f"    Template: {template.name}", *tag_lines("    Tags:     ", self.temp_data['tags'], ui.columns), ""]
+            header = [f"    Template: {template.name}", *fit_tag_lines("    Tags:     ", self.temp_data['tags'], ui.columns, 3), ""]
             # Pages are filled by lines (an element can take more than one), in the room the title and header leave
             room = max(1, ui.rows - 2 - 2 - len(header))
             pages, lines = [], []
@@ -741,7 +744,7 @@ class CreateTestMessageState(State):
                 f"    Name:           {self.temp_data['name']}",
                 f"    Template:       {self.temp_data['template_name']}",
                 f"    Card:           {self.temp_data['card_name'] or 'None'}",
-                *tag_lines("    Tags:           ", self.temp_data['tags'], ui.columns),
+                *fit_tag_lines("    Tags:           ", self.temp_data['tags'], ui.columns, 3),
                 "    Data Elements:",
             ]
             element_list = sorted(self.temp_data["element_values"].items())

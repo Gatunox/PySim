@@ -2,7 +2,10 @@ import logging
 import queue
 import copy
 import json
+import textwrap
 import os
+
+from cli.ui import ui
 from pathlib import Path
 from typing import Type
 from datetime import date, datetime
@@ -303,8 +306,18 @@ class Context:
     def add_breadcrumbs_menu(self, label: str):
         if not self.path or self.path[-1] != label:
             self.path.append(label)
+        self._fit_breadcrumbs()
 
-    def get_breadcrumbs_menu(self) -> str: return " > ".join(self.path)
+    def get_breadcrumbs_menu(self) -> str: return "\n".join(self._breadcrumb_lines())
 
     def pop_breadcrumbs_menu(self):
         if self.path: self.path.pop()
+        self._fit_breadcrumbs()
+
+    def _breadcrumb_lines(self) -> list[str]:
+        """The path, going on to the next lines when it does not fit in the screen's width."""
+        return textwrap.wrap(" > ".join(self.path), ui.columns, break_on_hyphens=False) or [""]
+
+    def _fit_breadcrumbs(self):
+        # every line the path takes beyond the first comes out of the screen's content, so the screen keeps its height
+        ui.header_extra_lines = len(self._breadcrumb_lines()) - 1

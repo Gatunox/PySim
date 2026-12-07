@@ -5,7 +5,7 @@ from .State import State, clear_screen_full as clear_screen
 from .ui import ui, paginate_blocks
 from core.models import TestSequence
 from lib.log import get_logger, trace_calls
-from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags, tag_lines, wrap_with_tags
+from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags, fit_tag_lines, wrap_with_tags
 
 logger = get_logger(__name__)
 
@@ -434,7 +434,7 @@ class ConfigureSequenceMenuState(State):
 
     def _ask_tags(self, context) -> list[str]:
         """Asks for the tags to look for, showing the ones in use."""
-        body = ["  Tags in use:", ""] + tag_lines("    ", all_tags(context.test_message_manager.data), ui.columns)
+        body = ["  Tags in use:", ""] + fit_tag_lines("    ", all_tags(context.test_message_manager.data), ui.columns, ui.rows - 2 - 2 - 2)
         text = self._render_screen(context, "Find Sequences by Tags", body, ["[B]ack"], "Find by Tags", "Enter tags separated by commas: ",
                                    action_hint="A sequence is listed when its test messages carry all the tags.")
         return [] if text == "b" else parse_tags(text)
@@ -490,7 +490,7 @@ class ConfigureSequenceMenuState(State):
         steps = sequence.steps
         header = [
             f" Name: {sequence.name}",
-            *tag_lines(" Tags: ", sorted(sequence_tags(sequence, context.test_message_manager.data)), ui.columns),
+            *fit_tag_lines(" Tags: ", sorted(sequence_tags(sequence, context.test_message_manager.data)), ui.columns, 3),
         ]
         per_page = max(1, ui.rows - 2 - 2 - len(header))  # the room the title and the header leave
         total_pages = math.ceil(len(steps) / per_page) or 1

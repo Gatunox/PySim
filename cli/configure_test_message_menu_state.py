@@ -7,7 +7,7 @@ from core.models import TestMessage
 from core.types import TestCaseValueType
 from lib.log import get_logger, trace_calls
 from lib.definitions import get_definitions
-from lib.tags import parse_tags, all_tags, wrap_with_tags, tag_lines
+from lib.tags import parse_tags, all_tags, wrap_with_tags, fit_tag_lines
 
 logger = get_logger(__name__)
 
@@ -134,7 +134,7 @@ class ConfigureTestMessageMenuState(State):
             f" Name: {test_message.name}",
             f" Template: {template_name}",
             f" Card: {test_message.card_name or 'None'}",
-            *tag_lines(" Tags: ", test_message.tags, ui.columns)
+            *fit_tag_lines(" Tags: ", test_message.tags, ui.columns, 3)
         ]
         # Element lines that fit under the title (2 lines) and the header, so none is cut off the screen
         per_page = max(1, ui.rows - 2 - 2 - len(header))
@@ -190,7 +190,7 @@ class ConfigureTestMessageMenuState(State):
 
     def _ask_tag_filter(self, context):
         """Sets the tags the list is filtered by; an empty line shows every test message again."""
-        body = ["  Tags in use:", ""] + tag_lines("    ", all_tags(context.test_message_manager.data), ui.columns)
+        body = ["  Tags in use:", ""] + fit_tag_lines("    ", all_tags(context.test_message_manager.data), ui.columns, ui.rows - 2 - 2 - 2)
         text = self._render_screen(context, "Filter Test Messages by Tags", body, ["[B]ack"], "Filter by Tags",
                                    "Enter tags separated by commas (Enter shows all): ",
                                    action_hint="Only the test messages with all the tags are listed.")

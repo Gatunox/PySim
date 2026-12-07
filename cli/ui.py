@@ -8,8 +8,18 @@ MIN_COLUMNS, MAX_COLUMNS = 80, 200
 
 class ScreenSize:
     def __init__(self):
-        self.rows, self.columns = MIN_ROWS, MIN_COLUMNS
+        self.max_rows, self.columns = MIN_ROWS, MIN_COLUMNS  # the setting
+        self.header_extra_lines = 0  # lines the path takes beyond its first; the content area loses them
         self.load()
+
+    @property
+    def rows(self) -> int:
+        """Rows for the content of a screen: the setting, less the extra lines a long path takes."""
+        return self.max_rows - self.header_extra_lines
+
+    @rows.setter
+    def rows(self, value: int):
+        self.max_rows = value
 
     def page_size(self, base: int) -> int:
         """Items per list page for a list that shows `base` items at the minimum height; extra rows add items."""
@@ -21,7 +31,7 @@ class ScreenSize:
                 config = json.load(f)
         except (FileNotFoundError, json.JSONDecodeError):
             return
-        self.rows = min(max(int(config.get("max_rows", MIN_ROWS)), MIN_ROWS), MAX_ROWS)
+        self.max_rows = min(max(int(config.get("max_rows", MIN_ROWS)), MIN_ROWS), MAX_ROWS)
         self.columns = min(max(int(config.get("max_columns", MIN_COLUMNS)), MIN_COLUMNS), MAX_COLUMNS)
 
     def save(self):
@@ -30,7 +40,7 @@ class ScreenSize:
                 config = json.load(f)
         except (FileNotFoundError, json.JSONDecodeError):
             config = {}
-        config["max_rows"], config["max_columns"] = self.rows, self.columns
+        config["max_rows"], config["max_columns"] = self.max_rows, self.columns
         with open(CONFIG_FILE, "w") as f:
             json.dump(config, f)
 
