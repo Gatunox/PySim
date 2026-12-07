@@ -1,6 +1,200 @@
 # PySim
 
-An ISO 8583 simulator for the terminal. PySim builds, sends, receives and validates card payment messages, as the acquirer or as the issuer, from templates and test sequences you define. It needs nothing but the Python standard library.
+An ISO 8583 simulator for the terminal. PySim builds, sends, receives and validates card payment messages, as the acquirer (it sends requests) or as the issuer (it answers them), from templates and test sequences you define. It needs nothing but the Python standard library.
+
+## Quick start
+
+You need Python 3.10 or later. There is nothing to install.
+
+```bash
+git clone https://github.com/Gatunox/PySim.git
+cd PySim
+python3 pysim.py
+```
+
+The repository comes with sample templates, test messages, cards and sequences, so you can run a test right away against the host simulator below.
+
+## Your first test, step by step
+
+PySim needs a host to talk to. `iso_host_simulator.py` is a small one that runs on the same machine, on `localhost:2234`. Open two terminals in the `PySim` folder.
+
+**Terminal 1, the host:**
+
+```bash
+python3 iso_host_simulator.py
+```
+
+Choose `1` (server mode), then `I` (answer immediately), then `A` (all messages). It now answers every request with the same fields plus DE-39 `00` (approved).
+
+**Terminal 2, PySim:**
+
+```bash
+python3 pysim.py
+```
+
+1. In the main menu, choose `3` (Connections), then `1` (Connect), then the `Localhost` connection. The top line should say you are connected. Press `B` to go back.
+2. Choose `1` (Execute Tests) and open the group `develop`, then a subgroup such as `initial_test`, then a sequence.
+3. The screen lists the sequence's steps. Leave the role as `Acquirer`, then type `R` to run it, or `R 5` to run it 5 times.
+4. Each step shows Pass, Warning or Fail. The full exchange, request and response side by side, is written under `logs/`.
+
+To try the other direction, start the host in client mode (`2`) and in PySim connect to `Local Server`, then set the role to `Issuer` before running the sequence.
+
+## How it works
+
+```
+ Template          Test message                 Sequence
+ format, MTI,  ->  how each DE is filled   ->   which test messages run,   ->  send / receive  ->  Pass / Warning / Fail
+ which DEs         (fixed, from card, ...)      in what order                  over TCP            + log
+```
+
+Everything is set up in three layers, from **2. Configure Messages/Tests**:
+
+1. **Template:** the wire format, the MTI and which DEs the message includes.
+2. **Test message:** how each DE of a template is filled.
+3. **Sequence:** which test messages run, and in what order. A request step is followed by the response it expects.
+
+When a sequence runs as the acquirer, PySim builds each request, sends it, and compares the response it gets with the one the sequence expects. As the issuer, it waits for requests and answers them.
+
+## Configuration guide
+
+Everything is saved as JSON in `data/` as soon as you confirm it.
+
+### Moving around the screens
+
+- **Menus:** type the option number. `B` always goes back.
+- **Banks, prefixes, keys, cards and connections:** a menu with 1. Create, 2. Modify, 3. Delete.
+- **Templates, test messages and sequences:** a list; type an item's number to view it. Actions start with `/`: `/new`, `/modify`, `/copy`, `/delete`, or just their first letter (`/n`, `/m`, `/c`, `/d`). Long lists have pages, with `N` / `P` or `>` / `<`.
+- **Editors:** these are wizards, one step per screen. `N` goes to the next step, `P` to the previous one, `D` finishes, and `B` cancels without saving. Each editor ends on a review screen where you save or discard.
+
+### Order to set things up
+
+What each item needs first:
+
+```
+Bank ---------> Prefixes (BINs), Keys (ZPKs)       (by the bank's FIID)
+Template -----> Test message ---> Sequence
+Card ---------^                                    (optional: fills DE-2, 14, 35... and DE-55)
+```
+
+The repository already has one of each, so you can copy an existing item with `/copy` and change it instead of starting from scratch.
+
+### 1. Banks
+
+**Configure Messages/Tests -> 1. Banks.** A bank has a unique name and a 4-digit FIID. Prefixes and keys are attached to a bank by its FIID.
+
+### 2. Prefixes (BINs)
+
+**2. Prefixes (BINs).** Choose a bank's FIID, then add its BINs with `A` (add) and remove them with `D` (delete). Each bank has one prefix list.
+
+### 3. Keys (ZPKs)
+
+**3. Keys (ZPKs).** Choose a bank's FIID and enter a 32-hex-character ZPK. The screen shows its KCV, so you can check it against the one you were given. It also warns you if the key is really single DES (both halves equal).
+
+### 4. Cards
+
+**4. Cards.** The editor asks for one field per screen:
+
+| Field | Notes |
+|---|---|
+| Card Name | Unique; this is how test messages refer to the card |
+| Card Brand | Chosen from a list |
+| PAN | 13 to 19 digits |
+| Expiry | `YYMM` |
+| CVV | Optional (`S` skips it) |
+| Service Code | 3 digits. If it starts with `2` or `6` (chip card), the EMV fields below are asked as well |
+| Discretionary Data | Optional, digits only; its maximum length depends on the PAN |
+| EMV: ATC, Cryptogram Version, Issuer App Data, iCVV, AC / SMI / SMC keys | Used to calculate DE-55. The ATC goes up by one every time a cryptogram is generated |
+
+Track 2 (DE-35) is built from the PAN, expiry, service code and discretionary data.
+
+### 5. Message templates
+
+A template says **what** a message carries. **5. Message Templates -> `/new`** has four steps:
+
+1. **Format:** `ISO`, `MDS`, `BNET` or `VISA`. This decides how the message is encoded on the wire, and which network definitions apply.
+2. **Name:** unique, for example `0200 purchase`.
+3. **MTI:** type it (`0200`), or `/s` to pick one from the list of valid MTIs.
+4. **Data elements:** type a DE number to add it (2–128), `/delete` to remove one, `D` when the list is complete.
+
+The bitmap is worked out from the DEs, so you never enter it.
+
+### 6. Test messages
+
+A test message says **how each DE of a template is filled**. **6. Test Messages -> `/new`** has three steps:
+
+1. **Template:** pick one. The test message gets its DEs.
+2. **Name:** unique, for example `purchase 100.00 request`.
+3. **Data elements:** type a DE number to set its content. `/add` and `/delete` add a DE that is not in the template or remove one.
+
+In each DE's screen, `/Content` chooses where the value comes from. A DE only offers the contents allowed for it:
+
+| Content | The value is | Typical DEs |
+|---|---|---|
+| `FIXED` | what you type, checked against the DE's type and length | 3, 4, 18, 22, 41, 49 |
+| `CALCULATED` | worked out when the message is sent | 7 (date/time), 11 (STAN), 12, 13, 55 (EMV) |
+| `COPY` | taken from the request; for response test messages | 2, 3, 4, 11, 37, 41 |
+| `INCREMENT` | the request's value plus one | |
+| `RANDOM` | a random number of the DE's length | 37 |
+| `CARD` | from the card picked for DE-2 | 2, 14, 35, 40, 45, 36, 52 |
+| `SUBFIELDS` | built from subfields; DE-48, DE-63 and DE-126 only | 48, 63, 126 |
+
+- **CARD:** choosing a card for DE-2 (`/Select`) fills every card DE the template has. If the template has DE-55 and the card is a chip card, DE-55 is set to `CALCULATED`.
+- **SUBFIELDS:** `/Layout` picks one of the layouts declared for that DE in the network's definitions, then `/Subfields` (or `/sf`) fills each subfield.
+
+For a **response** test message, the values are what you expect to receive. When a sequence runs, `FIXED`, `CARD`, `COPY`, `INCREMENT` and `SUBFIELDS` values are compared one by one. `CALCULATED` and `RANDOM` values are only checked to be there.
+
+### 7. Test sequences
+
+**7. Test Sequences** are kept in groups and subgroups, and the full name is `group.subgroup.name`. Create or pick a group, then a subgroup, then `/new` for a sequence:
+
+1. **Name:** the last part of the name, for example `purchase_approved`.
+2. **Steps:** `/add` picks a test message, `/delete` removes a step by its number, `D` finishes.
+
+PySim pairs the steps by their MTI:
+
+- a request (`0100`, `0200`, `0400`, ...) followed by a response (`0110`, `0210`, `0410`, ...) is one exchange: send the request, then wait for and check the response;
+- a request with no response after it is only sent;
+- the same test message can appear several times, for example a 0200 sent 10 times in a row.
+
+A response must carry its request's STAN (DE-11), so DE-11 is always compared.
+
+### Connections
+
+**Main menu -> 3. Connections -> 2. Configure** adds, changes or deletes connections, in five steps:
+
+1. Name.
+2. Type: **Client** connects to a host; **Server** listens for one.
+3. IP address: the host's address, or the address to listen on (`0.0.0.0` for all).
+4. Port.
+5. Message length header: 2 bytes (standard) or 4 bytes, big- or little-endian.
+
+Then **1. Connect** with it. Only one connection is open at a time, and the top line of every screen shows its status.
+
+### Running a sequence
+
+**1. Execute Tests**, then pick the group, subgroup and sequence. Before running:
+
+- **1. Role:**
+  - **Acquirer** sends each request and checks the response.
+  - **Issuer** waits for each request, checks it against the request step, and answers with the response step, filling `COPY` values from the request it received. If there is no response step, it echoes the request with DE-39 `00`.
+- **2. Timeout:** how long to wait for each response: default (30 s), custom, or none.
+
+`R` runs it, and `R <n>` runs it `n` times (up to 10). Each step ends as:
+
+- **Pass:** everything matches.
+- **Warning:** DEs are missing or extra, but none differs.
+- **Fail:** a different MTI or value.
+- **Failed: Timeout:** no answer before the timeout.
+
+The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows the request and the response side by side, with subfields broken out.
+
+### Settings
+
+**4. Settings** sets:
+- the screen size (rows and columns);
+- the next STAN;
+- the default timeout;
+- the log level (`trace`, `debug`, `info`, `warning`, `error`, `critical`).
 
 ## Features
 
@@ -27,46 +221,25 @@ An ISO 8583 simulator for the terminal. PySim builds, sends, receives and valida
 - **Definitions per network.** `lib/iso_definitions.py` defines every DE, its allowed contents, validations, code tables and subfield layouts. `lib/visa_definitions.py`, `lib/mds_definitions.py` and `lib/bnet_definitions.py` declare only what differs for that network; everything else comes from ISO.
 - **Logs.** Every exchange is logged side by side, request and response, with subfields broken out.
 
-## Requirements
-
-Python 3.10 or later. There are no packages to install.
-
-## Getting started
-
-```bash
-python3 -m venv venv
-./venv/bin/python pysim.py
-```
-
-The main menu has four options:
+## The main menu
 
 | Option | What it does |
 |---|---|
 | 1. Execute Tests | Pick a sequence, see its steps, choose the role (acquirer or issuer) and timeout, then run it with `R`, or `R <n>` to repeat it up to 10 times |
 | 2. Configure Messages/Tests | Banks, prefixes (BINs), keys (ZPKs), cards, message templates, test messages and test sequences |
-| 3. Connections | Connect as a client to a host, or listen as a server |
+| 3. Connections | Connect as a client to a host, or listen as a server; add your own hosts under Configure |
 | 4. Settings | Screen size (15–50 rows, 80–200 columns), STAN, timeout, log level |
-
-Everything is set up in three layers:
-
-1. **Template:** the format, the MTI and which DEs the message includes.
-2. **Test message:** how each DE of a template is filled.
-3. **Sequence:** which test messages run, and in what order.
 
 Sequences are named `group.subgroup.name`, and Execute browses them by group and subgroup.
 
-## Trying it with the host simulator
+## The host simulator
 
-`iso_host_simulator.py` is a small host for testing PySim on one machine. It listens or connects on `localhost:2234`.
+`iso_host_simulator.py` listens or connects on `localhost:2234`:
 
-```bash
-./venv/bin/python iso_host_simulator.py
-```
+- **Server mode (`1`):** it answers each request with the same fields plus DE-39 `00`. Use it with PySim as the acquirer.
+- **Client mode (`2`):** it sends its own 0100 and 0200 requests. Use it with PySim as the issuer.
 
-- **Server mode (`1`):** it answers each request with the same fields plus DE-39 `00`. In PySim, connect to `Localhost` and run a sequence as the acquirer.
-- **Client mode (`2`):** it sends its own 0100 and 0200 requests. In PySim, listen on `Local Server` and run a sequence as the issuer.
-
-The host simulator only speaks the `ISO` format.
+It only speaks the `ISO` format. To test the `VISA`, `MDS` or `BNET` formats, connect PySim to a host that speaks them.
 
 ## Project layout
 
@@ -85,7 +258,7 @@ The host simulator only speaks the `ISO` format.
 ## Tests
 
 ```bash
-./venv/bin/python -m unittest discover -s tests -t .
+python3 -m unittest discover -s tests -t .
 ```
 
 ## License
