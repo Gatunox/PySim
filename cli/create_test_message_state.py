@@ -687,7 +687,6 @@ class CreateTestMessageState(State):
         if not text:
             return
         self.temp_data["tags"] = [] if text == "-" else parse_tags(text)
-        self.error = f"Tags: {', '.join(self.temp_data['tags']) or 'None'}"
 
     @trace_calls
     def _page_confirm(self, context):
