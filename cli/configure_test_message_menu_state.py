@@ -7,7 +7,7 @@ from core.models import TestMessage
 from core.types import TestCaseValueType
 from lib.log import get_logger, trace_calls
 from lib.definitions import get_definitions
-from lib.tags import parse_tags, all_tags
+from lib.tags import parse_tags, all_tags, wrap_with_tags, tag_lines
 
 logger = get_logger(__name__)
 
@@ -130,22 +130,23 @@ class ConfigureTestMessageMenuState(State):
                 elif value_display != "Not Set" and tcv.value_type not in [TestCaseValueType.CALCULATED, TestCaseValueType.COPY, TestCaseValueType.INCREMENT, TestCaseValueType.RANDOM]:
                     display_elements[f"{de_num}.1"] = f"         [{value_display}]"
 
-        # Calculate total lines and total pages
+        header = [
+            f" Name: {test_message.name}",
+            f" Template: {template_name}",
+            f" Card: {test_message.card_name or 'None'}",
+            *tag_lines(" Tags: ", test_message.tags, ui.columns)
+        ]
+        # Element lines that fit under the title (2 lines) and the header, so none is cut off the screen
+        per_page = max(1, ui.rows - 2 - 2 - len(header))
         total_lines = len(display_elements)
-        total_pages = math.ceil(total_lines / ui.page_size(10)) or 1
+        total_pages = math.ceil(total_lines / per_page) or 1
         self.view_page = min(self.view_page, total_pages - 1)
 
         while True:
             # Render elements for the current page
-            start_idx = self.view_page * ui.page_size(10)
-            end_idx = min((self.view_page + 1) * ui.page_size(10), total_lines)
-            keys_on_page = list(display_elements.keys())[start_idx:end_idx]
-            body = [
-                f" Name: {test_message.name}",
-                f" Template: {template_name}",
-                f" Card: {test_message.card_name or 'None'}",
-                f" Tags: {', '.join(test_message.tags) or 'None'}"
-            ]
+            start_idx = self.view_page * per_page
+            keys_on_page = list(display_elements.keys())[start_idx:start_idx + per_page]
+            body = list(header)
             for key in keys_on_page:
                 body.append(display_elements[key])
 
@@ -170,11 +171,26 @@ class ConfigureTestMessageMenuState(State):
                 continue  # Redraw with updated page
             self.error = "Invalid command."
 
+    def _list_pages(self, context, test_messages) -> list[list[str]]:
+        """The list's lines split into pages. A message whose tags do not fit on its line goes on to the next ones,
+        so pages are filled by lines, never splitting a message across two pages."""
+        width = ui.columns - len(" Page 99/99")  # the first line of a page also holds the page number
+        rows = ui.page_size(10)
+        pages, page = [], []
+        for i, t in enumerate(test_messages):
+            template = next((tpl for tpl in context.message_template_manager.data if tpl.name == t.template_name), None)
+            number = f" {i+1}. "
+            text = f"{number}{template.message_format if template else 'Unknown'} - {template.mti if template else 'Unknown'} - {t.name}"
+            lines = wrap_with_tags(text, t.tags, width, len(number))
+            if page and len(page) + len(lines) > rows:
+                pages.append(page); page = []
+            page.extend(lines)
+        pages.append(page)
+        return pages
+
     def _ask_tag_filter(self, context):
         """Sets the tags the list is filtered by; an empty line shows every test message again."""
-        in_use = ", ".join(all_tags(context.test_message_manager.data)) or "None"
-        width = ui.columns - 6
-        body = ["  Tags in use:", ""] + [f"    {in_use[i:i + width]}" for i in range(0, len(in_use), width)]
+        body = ["  Tags in use:", ""] + tag_lines("    ", all_tags(context.test_message_manager.data), ui.columns)
         text = self._render_screen(context, "Filter Test Messages by Tags", body, ["[B]ack"], "Filter by Tags",
                                    "Enter tags separated by commas (Enter shows all): ",
                                    action_hint="Only the test messages with all the tags are listed.")
@@ -200,18 +216,15 @@ class ConfigureTestMessageMenuState(State):
             self.error = ""
             test_messages = sorted((t for t in context.test_message_manager.data if set(self.tag_filter) <= set(t.tags)), key=lambda t: t.name)
             title = f"Manage Test Messages - Tags: {', '.join(self.tag_filter)}"[:ui.columns] if self.tag_filter else "Manage Test Messages"
-            total_pages = math.ceil(len(test_messages) / ui.page_size(10)) or 1
-            start_index = self.test_message_list_page * ui.page_size(10)
-            test_messages_on_page = test_messages[start_index : start_index + ui.page_size(10)]
+            pages = self._list_pages(context, test_messages)
+            total_pages = len(pages)
+            self.test_message_list_page = min(self.test_message_list_page, total_pages - 1)
             body_content = []
             if not test_messages:
                 body_content.append("\n No test messages have all these tags." if self.tag_filter else "\n No test messages exist.")
                 action_hint = "Actions: /new /tags" if self.tag_filter else "Actions: /new"
             else:
-                body_content.extend([
-                    f" {i+1}. {template.message_format if (template := next((tpl for tpl in context.message_template_manager.data if tpl.name == t.template_name), None)) else 'Unknown'} - {template.mti if template else 'Unknown'} - {t.name}" 
-                    for i, t in enumerate(test_messages_on_page, start=start_index)
-                ])
+                body_content.extend(pages[self.test_message_list_page])
                 action_hint = "Actions: /new /modify /copy /delete /tags"
             pagination_text = f"Page {self.test_message_list_page + 1}/{total_pages}" if total_pages > 1 else ""
             nav_cmds = []

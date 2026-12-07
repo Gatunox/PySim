@@ -15,7 +15,7 @@ from lib.validators import (
 )
 from lib.log import get_logger, trace_calls
 from lib import subfields
-from lib.tags import edit_tags, all_tags
+from lib.tags import edit_tags, all_tags, tag_lines
 from lib.exceptions import MessageGenerationError
 
 logger = get_logger(__name__)
@@ -253,35 +253,19 @@ class CreateTestMessageState(State):
             # Display template.required_elements plus user-added elements, excluding deleted elements
             element_nums = sorted(set(template.required_elements).union(self.temp_data["element_values"].keys()) - self.deleted_elements)
             title = f"Step 3 of 3: Configure {len(element_nums)} Data Elements"
-            total_pages = max(1, math.ceil(len(element_nums) / ui.page_size(9)))
+            header = [f"    Template: {template.name}", *tag_lines("    Tags:     ", self.temp_data['tags'], ui.columns), ""]
+            # Pages are filled by lines (an element can take more than one), in the room the title and header leave
+            room = max(1, ui.rows - 2 - 2 - len(header))
+            pages, lines = [], []
+            for de_num in element_nums:
+                block = self._element_lines(defs, de_num)
+                if lines and len(lines) + len(block) > room:
+                    pages.append(lines); lines = []
+                lines.extend(block)
+            pages.append(lines or ["    No data elements configured."])
+            total_pages = len(pages)
             self.list_page = min(self.list_page, total_pages - 1)
-            start = self.list_page * ui.page_size(9)
-            element_nums_on_page = element_nums[start : start + ui.page_size(9)]
-            body = [f"    Template: {template.name}", f"    Tags:     {', '.join(self.temp_data['tags']) or 'None'}", ""]
-            if not element_nums:
-                body.append("    No data elements configured.")
-            for de_num in element_nums_on_page:
-                de_name = defs.iso_data_element_definitions.get(de_num, ["Unknown"])[0]
-                de_name_padded = de_name.ljust(30, " ") if len(de_name) <= 30 else de_name[:27] + "..."
-                current_value = self.temp_data["element_values"].get(de_num, TestCaseValue(TestCaseValueType.FIXED, ""))
-                value_type = "CARD " if current_value.value_type == TestCaseValueType.FROM_CARD else current_value.value_type.name
-                value_display = self._value_display(current_value)
-                padding = "  " if de_num < 10 else " " if de_num < 100 else ""
-                base_line = f"    {padding}{de_num}. {de_name_padded} - {value_type}"
-                if len(value_type) + len(value_display) + 1 <= 38:
-                    body.append(f"{base_line} [{value_display}]")
-                else:
-                    body.append(f"{base_line}")
-                    if len(value_display) > 60 and value_display != "Not Set" and current_value.value_type not in [TestCaseValueType.CALCULATED, TestCaseValueType.COPY, TestCaseValueType.INCREMENT, TestCaseValueType.RANDOM]:
-                        remaining = value_display
-                        while len(remaining) > 60:
-                            chunk = remaining[:60]
-                            body.append(f"         [{chunk}]")
-                            remaining = remaining[60:]
-                        if remaining:
-                            body.append(f"         [{remaining}]")
-                    elif value_display != "Not Set" and current_value.value_type not in [TestCaseValueType.CALCULATED, TestCaseValueType.COPY, TestCaseValueType.INCREMENT, TestCaseValueType.RANDOM]:
-                        body.append(f"         [{value_display}]")
+            body = header + pages[self.list_page]
             nav_cmds = ["< >"] if total_pages > 1 else []
             commands = [" | ".join(nav_cmds), "Done", "Previous", "Back (Cancel)"]
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
@@ -678,6 +662,32 @@ class CreateTestMessageState(State):
                 self.error = f"Error: Invalid input."
             continue
 
+    def _element_lines(self, defs, de_num: int) -> list[str]:
+        """The lines that show one DE in step 3: its name and content, and its value on more lines when long."""
+        lines = []
+        de_name = defs.iso_data_element_definitions.get(de_num, ["Unknown"])[0]
+        de_name_padded = de_name.ljust(30, " ") if len(de_name) <= 30 else de_name[:27] + "..."
+        current_value = self.temp_data["element_values"].get(de_num, TestCaseValue(TestCaseValueType.FIXED, ""))
+        value_type = "CARD " if current_value.value_type == TestCaseValueType.FROM_CARD else current_value.value_type.name
+        value_display = self._value_display(current_value)
+        padding = "  " if de_num < 10 else " " if de_num < 100 else ""
+        base_line = f"    {padding}{de_num}. {de_name_padded} - {value_type}"
+        if len(value_type) + len(value_display) + 1 <= 38:
+            lines.append(f"{base_line} [{value_display}]")
+        else:
+            lines.append(f"{base_line}")
+            if len(value_display) > 60 and value_display != "Not Set" and current_value.value_type not in [TestCaseValueType.CALCULATED, TestCaseValueType.COPY, TestCaseValueType.INCREMENT, TestCaseValueType.RANDOM]:
+                remaining = value_display
+                while len(remaining) > 60:
+                    chunk = remaining[:60]
+                    lines.append(f"         [{chunk}]")
+                    remaining = remaining[60:]
+                if remaining:
+                    lines.append(f"         [{remaining}]")
+            elif value_display != "Not Set" and current_value.value_type not in [TestCaseValueType.CALCULATED, TestCaseValueType.COPY, TestCaseValueType.INCREMENT, TestCaseValueType.RANDOM]:
+                lines.append(f"         [{value_display}]")
+        return lines
+
     def _edit_tags(self, context):
         """Adds the tags typed and removes those typed with a leading '-'; a lone '-' removes them all."""
         in_use = all_tags(context.test_message_manager.data)
@@ -698,14 +708,15 @@ class CreateTestMessageState(State):
                 f"    Name:           {self.temp_data['name']}",
                 f"    Template:       {self.temp_data['template_name']}",
                 f"    Card:           {self.temp_data['card_name'] or 'None'}",
-                f"    Tags:           {', '.join(self.temp_data['tags']) or 'None'}",
+                *tag_lines("    Tags:           ", self.temp_data['tags'], ui.columns),
                 "    Data Elements:",
             ]
             element_list = sorted(self.temp_data["element_values"].items())
-            total_pages = max(1, math.ceil(len(element_list) / ui.page_size(9)))
+            per_page = max(1, ui.rows - 2 - 2 - len(body))  # the room the title and the lines above leave
+            total_pages = max(1, math.ceil(len(element_list) / per_page))
             self.list_page = min(self.list_page, total_pages - 1)
-            start = self.list_page * ui.page_size(9)
-            elements_on_page = element_list[start : start + ui.page_size(9)]
+            start = self.list_page * per_page
+            elements_on_page = element_list[start : start + per_page]
             for de_num, tcv in elements_on_page:
                 de_name = self._definitions(context).iso_data_element_definitions.get(de_num, ["Unknown"])[0]
                 de_name_padded = de_name.ljust(30, " ") if len(de_name) <= 30 else de_name[:27] + "..."

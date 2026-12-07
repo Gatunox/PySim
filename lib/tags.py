@@ -1,5 +1,7 @@
 """Tags on test messages, and finding the sequences whose test messages carry them."""
 
+import textwrap
+
 
 def parse_tags(text: str) -> list[str]:
     """Tags from text separated by commas, upper case, without blanks or repeats: "compra, emv" -> ["COMPRA", "EMV"]."""
@@ -45,3 +47,21 @@ def edit_tags(current: list[str], text: str) -> list[str]:
             elif not remove and tag not in tags:
                 tags.append(tag)
     return tags
+
+
+def wrap_with_tags(text: str, tags: list[str], width: int, indent: int) -> list[str]:
+    """`text [TAG, TAG]` split into lines of at most `width`; later lines start with `indent` spaces.
+
+    A tag is never split across lines unless it is wider than a whole line.
+    """
+    keep = " "  # holds a tag's words together while wrapping
+    full = f"{text} [{', '.join(tag.replace(' ', keep) for tag in tags)}]" if tags else text
+    lines = textwrap.wrap(full, width, subsequent_indent=" " * indent, break_on_hyphens=False) or [""]
+    return [line.replace(keep, " ") for line in lines]
+
+
+def tag_lines(label: str, tags: list[str], width: int) -> list[str]:
+    """`label` followed by the tags (or None), split into lines of at most `width`, aligned under the first tag."""
+    keep = " "
+    text = label + (", ".join(tag.replace(" ", keep) for tag in tags) or "None")
+    return [line.replace(keep, " ") for line in textwrap.wrap(text, width, subsequent_indent=" " * len(label), break_on_hyphens=False)]

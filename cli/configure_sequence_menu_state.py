@@ -5,7 +5,7 @@ from .State import State, clear_screen_full as clear_screen
 from .ui import ui
 from core.models import TestSequence
 from lib.log import get_logger, trace_calls
-from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags
+from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags, tag_lines
 
 logger = get_logger(__name__)
 
@@ -426,8 +426,7 @@ class ConfigureSequenceMenuState(State):
 
     def _ask_tags(self, context) -> list[str]:
         """Asks for the tags to look for, showing the ones in use."""
-        in_use = ", ".join(all_tags(context.test_message_manager.data)) or "None"
-        body = ["  Tags in use:", ""] + [f"    {in_use[i:i + ui.columns - 6]}" for i in range(0, len(in_use), ui.columns - 6)]
+        body = ["  Tags in use:", ""] + tag_lines("    ", all_tags(context.test_message_manager.data), ui.columns)
         text = self._render_screen(context, "Find Sequences by Tags", body, ["[B]ack"], "Find by Tags", "Enter tags separated by commas: ",
                                    action_hint="A sequence is listed when its test messages carry all the tags.")
         return [] if text == "b" else parse_tags(text)
@@ -481,15 +480,17 @@ class ConfigureSequenceMenuState(State):
         title = "View Test Sequence"
         # Build list of steps for pagination
         steps = sequence.steps
-        total_pages = math.ceil(len(steps) / ui.page_size(9)) or 1
+        header = [
+            f" Name: {sequence.name}",
+            *tag_lines(" Tags: ", sorted(sequence_tags(sequence, context.test_message_manager.data)), ui.columns),
+        ]
+        per_page = max(1, ui.rows - 2 - 2 - len(header))  # the room the title and the header leave
+        total_pages = math.ceil(len(steps) / per_page) or 1
         self.view_page = min(self.view_page, total_pages - 1)
         while True:
-            start = self.view_page * ui.page_size(9)
-            steps_on_page = steps[start : start + ui.page_size(9)]
-            body = [
-                f" Name: {sequence.name}",
-                f" Tags: {', '.join(sorted(sequence_tags(sequence, context.test_message_manager.data))) or 'None'}"[:ui.columns],
-            ]
+            start = self.view_page * per_page
+            steps_on_page = steps[start : start + per_page]
+            body = list(header)
             body.extend([f"    {i+1}. {step}" for i, step in enumerate(steps_on_page, start=start)])
             nav_cmds = ["< >"] if total_pages > 1 else []
             commands = [" | ".join(nav_cmds), "[M]odify | [B]ack"]

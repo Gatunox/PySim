@@ -1,7 +1,7 @@
 import unittest
 
 from core.models import TestMessage, TestSequence
-from lib.tags import parse_tags, sequence_tags, sequences_with_tags, all_tags, edit_tags
+from lib.tags import parse_tags, sequence_tags, sequences_with_tags, all_tags, edit_tags, wrap_with_tags, tag_lines
 
 
 def _tm(name, *tags):
@@ -40,6 +40,18 @@ class TestTags(unittest.TestCase):
         self.assertEqual(edit_tags(["DEMO", "TEST"], "EMV, - test, -missing, demo"), ["DEMO", "EMV"])
         self.assertEqual(edit_tags(["DEMO", "TEST"], "-"), [])
         self.assertEqual(edit_tags(["NO PRESENCIAL"], "-no  presencial"), [])
+
+    def test_wrap_keeps_tags_whole_and_within_width(self):
+        tags = ["NO PRESENCIAL", "TARJETA DE DEBITO", "EMV", "AUTORIZACION PARCIAL", "CUOTAS SIN INTERES"]
+        lines = wrap_with_tags(" 12. ISO - 0200 - purchase request", tags, 40, 5)
+        self.assertTrue(all(len(line) <= 40 for line in lines))
+        self.assertTrue(all(line.startswith("     ") for line in lines[1:]))
+        joined = " ".join(line.strip() for line in lines)
+        for tag in tags:
+            self.assertIn(tag, joined)
+        self.assertEqual(wrap_with_tags(" 1. short", [], 40, 4), [" 1. short"])
+        self.assertEqual(tag_lines(" Tags: ", [], 40), [" Tags: None"])
+        self.assertEqual(tag_lines(" Tags: ", ["A B", "C D"], 12), [" Tags: A B,", "       C D"])
 
     def test_round_trip(self):
         tm = _tm("x", "EMV")
