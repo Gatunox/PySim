@@ -73,6 +73,7 @@ def _layout(name: str, spec: dict) -> SubfieldLayout:
         subfields=[SubfieldDef(*sf) for sf in spec["subfields"]],
         bitmap_bits=spec.get("bitmap_bits", 0),
         token_format=spec.get("token_format"),
+        leading=[SubfieldDef(*sf) for sf in spec.get("leading", [])],
     )
 
 

@@ -286,10 +286,13 @@ DEFAULT_VALUE_TYPE_PERMISSIONS = [TestCaseValueType.FIXED, TestCaseValueType.COP
 
 # Subfield layouts each DE can use: what every subfield carries and how the DE is split.
 # A test message picks one of a DE's layouts by name when its content is SUBFIELDS.
-#   type: 'positional' (one after another), 'bitmap' (a hex bitmap of bitmap_bits bits, ids are bit
-#         numbers) or 'token' (id + length tokens; token_format 'base24' or a dict with prefix,
-#         id_length, length_digits and separator).
+#   type: 'positional' (one after another), 'bitmap' (a hex bitmap of bitmap_bits bits, then only the
+#         subfields whose bit is set; ids are bit numbers) or 'token' (id + length tokens; token_format
+#         'base24' or a dict with prefix, id_length, length_digits and separator).
 #   subfields: [id, name, data type, length type ('fixed', '.', '..', '...'), length or max length]
+#   leading: optional subfields, same shape, that always travel first by position, before the bitmap
+#            or the tokens (e.g. a transaction category code before DE-48's subelements).
+#   bitmap_bits: any multiple of 8 up to 64 (a 3-byte bitmap is 24).
 subfield_layouts = {
     48: {
         "DE48 positional example": {"type": "positional", "subfields": [

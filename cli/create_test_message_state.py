@@ -526,11 +526,11 @@ class CreateTestMessageState(State):
         self.error = ""
         while True:
             title = f"Subfields of DE-{de_num} - {layout.name} ({layout.layout_type})"
-            total_pages = max(1, math.ceil(len(layout.subfields) / ui.page_size(9)))
+            total_pages = max(1, math.ceil(len(layout.all_subfields) / ui.page_size(9)))
             page = min(page, total_pages - 1)
             start = page * ui.page_size(9)
             body = []
-            for i, sf in enumerate(layout.subfields[start:start + ui.page_size(9)], start=start + 1):
+            for i, sf in enumerate(layout.all_subfields[start:start + ui.page_size(9)], start=start + 1):
                 length = f"{sf.data_type} {sf.length_type} {sf.length}" if sf.length_type != "fixed" else f"{sf.data_type} {sf.length}"
                 label = f"    {i}. {sf.id:<4} {sf.name[:24]:<24} ({length})"
                 body.append(f"{label} [{values[sf.id]}]"[:ui.columns] if sf.id in values else f"{label} -")
@@ -559,12 +559,12 @@ class CreateTestMessageState(State):
                     subfields.encode(layout, values, de_num)
                 except MessageGenerationError as e:
                     self.error = f"Error: {e}"; continue
-                ordered = {sf.id: values[sf.id] for sf in layout.subfields if sf.id in values}
+                ordered = {sf.id: values[sf.id] for sf in layout.all_subfields if sf.id in values}
                 self.temp_data["element_values"][de_num] = TestCaseValue(TestCaseValueType.SUBFIELDS, subfields=ordered, layout=layout.name)
                 return
-            if not choice.isdigit() or not (1 <= int(choice) <= len(layout.subfields)):
+            if not choice.isdigit() or not (1 <= int(choice) <= len(layout.all_subfields)):
                 self.error = "Error: Invalid subfield number."; continue
-            sf = layout.subfields[int(choice) - 1]
+            sf = layout.all_subfields[int(choice) - 1]
             value = input(f"Value for subfield {sf.id} (empty to clear): ")
             if value == "":
                 values.pop(sf.id, None); continue

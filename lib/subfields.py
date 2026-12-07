@@ -1,5 +1,7 @@
 # file: lib/subfields.py
-"""Build and parse data elements made of subfields (positional, bitmap or token layouts)."""
+"""Build and parse data elements made of subfields (positional, bitmap or token layouts).
+
+A layout's leading subfields always travel first, by position, before the rest of the layout."""
 
 from core.models import SubfieldDef, SubfieldLayout, TestCaseValueType
 from .exceptions import MessageGenerationError
@@ -75,6 +77,13 @@ def encode(layout: SubfieldLayout, values: dict[str, str], de_num: int = None) -
         if (err := validate_subfield_value(layout.get_subfield(sf_id), value)):
             raise _error(layout, de_num, err)
 
+    missing = [sf.id for sf in layout.leading if sf.id not in values]
+    if missing:
+        raise _error(layout, de_num, f"Leading subfield(s) {', '.join(missing)} must have a value.")
+    return "".join(_encode_item(sf, values[sf.id]) for sf in layout.leading) + _encode_body(layout, values, de_num)
+
+
+def _encode_body(layout: SubfieldLayout, values: dict[str, str], de_num) -> str:
     if layout.layout_type == "positional":
         # Only subfields with a value travel, in layout order; removed subfields are left out.
         parts = [_encode_item(sf, values[sf.id]) for sf in layout.subfields if sf.id in values]
@@ -119,6 +128,14 @@ def decode(layout: SubfieldLayout, raw: str, de_num: int = None) -> dict[str, st
 
 
 def _decode(layout: SubfieldLayout, raw: str) -> dict[str, str]:
+    values, pos = {}, 0
+    for sf in layout.leading:
+        values[sf.id], pos = _decode_item(sf, raw, pos)
+    values.update(_decode_body(layout, raw[pos:]))
+    return values
+
+
+def _decode_body(layout: SubfieldLayout, raw: str) -> dict[str, str]:
     values = {}
     if layout.layout_type == "positional":
         pos = 0

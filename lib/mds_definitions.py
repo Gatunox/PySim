@@ -15,11 +15,21 @@ comes from ISO (see lib/definitions.py). Examples:
         62: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.SUBFIELDS],
     }
 
-    # Subfield layouts: added to ISO's for that DE, or replacing one with the same name
+    # Subfield layouts: added to ISO's for that DE, or replacing one with the same name.
+    # DE-48 shape: a leading transaction category code, then subelements as id(2) + length(2) + data.
     subfield_layouts = {
+        48: {
+            "MDS DE48": {"type": "token",
+                        "token_format": {"prefix": "", "id_length": 2, "length_digits": 2, "separator": ""},
+                        "leading": [
+                [ "TCC", "Transaction category code", "an", "fixed", 1 ],
+            ], "subfields": [
+                [ "42",  "<subelement name from the spec>", "ans", "..", 99 ],
+            ]},
+        },
         62: {
             "MDS DE62 example": {"type": "bitmap", "bitmap_bits": 64, "subfields": [
-                [ "1",  "Authorization characteristics indicator", "an", "fixed", 1 ],
+                [ "1",  "<subfield name from the spec>", "an", "fixed", 1 ],
             ]},
         },
     }

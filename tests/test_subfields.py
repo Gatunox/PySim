@@ -82,6 +82,43 @@ class TestTokens(unittest.TestCase):
             subfields.encode(layout, {"ABC": "1"})
 
 
+class TestLeading(unittest.TestCase):
+    # A transaction category code, then subelements with a 2-digit id and a 2-digit length.
+    TCC_TOKENS = SubfieldLayout("tcc", "token", [sf("42", 7, ".."), sf("43", 32, "..")], leading=[sf("TCC", 1)],
+                                token_format={"prefix": "", "id_length": 2, "length_digits": 2, "separator": ""})
+    TCC_BITMAP = SubfieldLayout("tccbmp", "bitmap", [sf("2", 3)], bitmap_bits=24, leading=[sf("TCC", 1)])
+
+    def test_tokens_after_leading(self):
+        values = {"TCC": "R", "42": "0100", "43": "ABC"}
+        raw = subfields.encode(self.TCC_TOKENS, values)
+        self.assertEqual(raw, "R42040100" + "4303ABC")
+        self.assertEqual(subfields.decode(self.TCC_TOKENS, raw), values)
+        self.assertEqual(list(subfields.decode(self.TCC_TOKENS, raw)), ["TCC", "42", "43"])
+
+    def test_leading_only(self):
+        self.assertEqual(subfields.decode(self.TCC_TOKENS, subfields.encode(self.TCC_TOKENS, {"TCC": "T"})), {"TCC": "T"})
+
+    def test_leading_is_required(self):
+        with self.assertRaises(MessageGenerationError):
+            subfields.encode(self.TCC_TOKENS, {"42": "0100"})
+
+    def test_bitmap_after_leading(self):
+        raw = subfields.encode(self.TCC_BITMAP, {"TCC": "R", "2": "XYZ"})
+        self.assertEqual(raw, "R400000XYZ")  # 24-bit bitmap: 6 hex digits, bit 2 set
+        self.assertEqual(subfields.decode(self.TCC_BITMAP, raw), {"TCC": "R", "2": "XYZ"})
+
+    def test_ids_unique_with_leading(self):
+        with self.assertRaises(ValueError):
+            SubfieldLayout("dup", "positional", [sf("01", 1)], leading=[sf("01", 1)])
+
+    def test_bitmap_width(self):
+        with self.assertRaises(ValueError):
+            SubfieldLayout("bad", "bitmap", [sf("1", 1)], bitmap_bits=12)
+
+    def test_dict_roundtrip(self):
+        self.assertEqual(SubfieldLayout.from_dict(self.TCC_TOKENS.to_dict()), self.TCC_TOKENS)
+
+
 class TestValidation(unittest.TestCase):
     def test_unknown_subfield(self):
         with self.assertRaises(MessageGenerationError):

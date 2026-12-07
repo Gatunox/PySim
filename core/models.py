@@ -142,30 +142,39 @@ class SubfieldLayout:
       - 'bitmap':     a hex bitmap of `bitmap_bits` bits, then the present subfields (ids are bit numbers).
       - 'token':      id + length tagged tokens; `token_format` is 'base24' or a dict with
                       prefix, id_length, length_digits and separator.
+    leading: subfields that always travel first, by position, before the bitmap or the tokens
+             (e.g. Mastercard DE-48's transaction category code before its subelements).
     """
     name: str
     layout_type: str
     subfields: List[SubfieldDef] = field(default_factory=list)
     bitmap_bits: int = 0
     token_format: Any = None
+    leading: List[SubfieldDef] = field(default_factory=list)
     def __post_init__(self):
         if not self.name: raise ValueError("Layout name cannot be empty.")
         if self.layout_type not in SUBFIELD_LAYOUT_TYPES:
             raise ValueError(f"Layout '{self.name}': type must be one of {SUBFIELD_LAYOUT_TYPES}.")
+        all_ids = [sf.id for sf in self.all_subfields]
+        if len(all_ids) != len(set(all_ids)): raise ValueError(f"Layout '{self.name}': subfield ids must be unique.")
         ids = [sf.id for sf in self.subfields]
-        if len(ids) != len(set(ids)): raise ValueError(f"Layout '{self.name}': subfield ids must be unique.")
         if self.layout_type == "bitmap":
-            if self.bitmap_bits not in (8, 16, 32, 64):
-                raise ValueError(f"Layout '{self.name}': bitmap_bits must be 8, 16, 32 or 64.")
+            if self.bitmap_bits % 8 or not (8 <= self.bitmap_bits <= 64):
+                raise ValueError(f"Layout '{self.name}': bitmap_bits must be a multiple of 8 from 8 to 64.")
             for sf_id in ids:
                 if not sf_id.isdigit() or not (1 <= int(sf_id) <= self.bitmap_bits):
                     raise ValueError(f"Layout '{self.name}': bitmap subfield ids must be numbers from 1 to {self.bitmap_bits}.")
         if self.layout_type == "token" and self.token_format is None:
             raise ValueError(f"Layout '{self.name}': token layouts need a token_format.")
+    @property
+    def all_subfields(self) -> List[SubfieldDef]:
+        """Leading subfields first, then the rest, in the order they travel."""
+        return self.leading + self.subfields
     def get_subfield(self, sf_id: str) -> 'SubfieldDef | None':
-        return next((sf for sf in self.subfields if sf.id == sf_id), None)
+        return next((sf for sf in self.all_subfields if sf.id == sf_id), None)
     def to_dict(self) -> Dict[str, Any]:
         d = {"name": self.name, "type": self.layout_type, "subfields": [sf.to_dict() for sf in self.subfields]}
+        if self.leading: d["leading"] = [sf.to_dict() for sf in self.leading]
         if self.layout_type == "bitmap": d["bitmap_bits"] = self.bitmap_bits
         if self.layout_type == "token": d["token_format"] = self.token_format
         return d
@@ -177,6 +186,7 @@ class SubfieldLayout:
             subfields=[SubfieldDef.from_dict(sf) for sf in data.get("subfields", [])],
             bitmap_bits=data.get("bitmap_bits", 0),
             token_format=data.get("token_format"),
+            leading=[SubfieldDef.from_dict(sf) for sf in data.get("leading", [])],
         )
 
 @dataclass
