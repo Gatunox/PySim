@@ -126,7 +126,7 @@ A test message says **how each DE of a template is filled**. **6. Test Messages 
 2. **Name:** unique, for example `purchase 100.00 request`.
 3. **Data elements:** type a DE number to set its content. `/add` and `/delete` add a DE that is not in the template or remove one. `/tags` sets the test message's tags.
 
-**Tags** describe what a test message tests, for example `COMPRA`, `INTERNACIONAL`, `NO PRESENCIAL`, `EMV`. Type them separated by commas: they are saved in upper case, and the screen lists the tags already in use so you can reuse them. An empty line keeps the current tags, and `-` clears them. They are what you search sequences by.
+**Tags** describe what a test message tests, for example `COMPRA`, `INTERNACIONAL`, `NO PRESENCIAL`, `EMV`. Type the tags to add, separated by commas, and put `-` before a tag to remove it: `EMV, -DEMO` adds `EMV` and removes `DEMO`. A `-` on its own removes them all, and an empty line changes nothing. Tags are saved in upper case, and the screen lists the ones already in use so you can reuse them. They are what you search sequences by.
 
 In the test message list, `/tags` filters it: only the test messages with all the tags typed are listed, and the title shows the filter. The filter stays while you modify messages, and Enter on an empty line shows every test message again. It also applies when you pick a test message to add to a sequence.
 

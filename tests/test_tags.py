@@ -1,7 +1,7 @@
 import unittest
 
 from core.models import TestMessage, TestSequence
-from lib.tags import parse_tags, sequence_tags, sequences_with_tags, all_tags
+from lib.tags import parse_tags, sequence_tags, sequences_with_tags, all_tags, edit_tags
 
 
 def _tm(name, *tags):
@@ -33,6 +33,13 @@ class TestTags(unittest.TestCase):
 
     def test_all_tags(self):
         self.assertEqual(all_tags(self.messages), ["COMPRA", "EMV", "NO PRESENCIAL", "REVERSO"])
+
+    def test_edit_adds_and_removes(self):
+        self.assertEqual(edit_tags(["DEMO", "TEST"], "emv, compra"), ["DEMO", "TEST", "EMV", "COMPRA"])
+        self.assertEqual(edit_tags(["DEMO", "TEST"], "-demo"), ["TEST"])
+        self.assertEqual(edit_tags(["DEMO", "TEST"], "EMV, - test, -missing, demo"), ["DEMO", "EMV"])
+        self.assertEqual(edit_tags(["DEMO", "TEST"], "-"), [])
+        self.assertEqual(edit_tags(["NO PRESENCIAL"], "-no  presencial"), [])
 
     def test_round_trip(self):
         tm = _tm("x", "EMV")

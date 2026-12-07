@@ -15,7 +15,7 @@ from lib.validators import (
 )
 from lib.log import get_logger, trace_calls
 from lib import subfields
-from lib.tags import parse_tags, all_tags
+from lib.tags import edit_tags, all_tags
 from lib.exceptions import MessageGenerationError
 
 logger = get_logger(__name__)
@@ -679,14 +679,14 @@ class CreateTestMessageState(State):
             continue
 
     def _edit_tags(self, context):
-        """Replaces the test message's tags with the ones typed; an empty line keeps them, '-' clears them."""
+        """Adds the tags typed and removes those typed with a leading '-'; a lone '-' removes them all."""
         in_use = all_tags(context.test_message_manager.data)
         print(f"\nCurrent tags: {', '.join(self.temp_data['tags']) or 'None'}")
         print(f"Tags in use:  {', '.join(in_use) or 'None'}")
-        text = input("Enter tags separated by commas (Enter keeps them, '-' clears them): ").strip()
-        if not text:
-            return
-        self.temp_data["tags"] = [] if text == "-" else parse_tags(text)
+        print("Type tags to add and -TAG to remove one, separated by commas (e.g. EMV, -DEMO); '-' alone removes them all.")
+        text = input("Tags: ").strip()
+        if text:
+            self.temp_data["tags"] = edit_tags(self.temp_data["tags"], text)
 
     @trace_calls
     def _page_confirm(self, context):

@@ -26,3 +26,22 @@ def sequences_with_tags(sequences, test_messages, tags) -> list:
 def all_tags(test_messages) -> list[str]:
     """Every tag in use, sorted."""
     return sorted({tag for tm in test_messages for tag in tm.tags})
+
+
+def edit_tags(current: list[str], text: str) -> list[str]:
+    """Adds the tags typed and removes the ones typed with a leading '-': "EMV, -DEMO" adds EMV and removes DEMO.
+
+    A lone '-' removes them all.
+    """
+    if text.strip() == "-":
+        return []
+    tags = list(current)
+    for item in text.split(","):
+        item = item.strip()
+        remove = item.startswith("-")
+        for tag in parse_tags(item[1:] if remove else item):
+            if remove and tag in tags:
+                tags.remove(tag)
+            elif not remove and tag not in tags:
+                tags.append(tag)
+    return tags
