@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 import unittest
 
 from core.models import MessageTemplate, SubfieldDef, SubfieldLayout, TestCaseValue, TestMessage
@@ -99,38 +100,50 @@ class TestValidation(unittest.TestCase):
             self.assertEqual(SubfieldLayout.from_dict(layout.to_dict()), layout)
 
 
+def _defs(*layouts):
+    """Stands in for a network's definitions that offer these layouts on DE-48 and DE-126."""
+    by_name = {layout.name: layout for layout in layouts}
+    return SimpleNamespace(name="TEST", layout=lambda de_num, name: by_name.get(name))
+
+
 class TestTemplateAndGenerator(unittest.TestCase):
     def setUp(self):
-        self.template = MessageTemplate.from_dict({
-            "name": "t", "mti": "0200", "message_format": "ISO", "required_elements": [3, 48, 126],
-            "subfield_layouts": {"48": "pos", "126": "b24"}})
+        self.step = TestMessage(name="m", template_name="t", element_values={
+            3: TestCaseValue(TestCaseValueType.FIXED, "000000"),
+            48: TestCaseValue(TestCaseValueType.SUBFIELDS, subfields={"01": "12", "02": "AB"}, layout="pos"),
+            126: TestCaseValue(TestCaseValueType.SUBFIELDS, subfields={"C0": "ABC"}, layout="b24"),
+        })
 
-    def test_template_dict_keys_are_ints(self):
-        self.assertEqual(self.template.subfield_layouts, {48: "pos", 126: "b24"})
-        self.assertEqual(MessageTemplate.from_dict(self.template.to_dict()), self.template)
+    def test_template_drops_old_layouts(self):
+        template = MessageTemplate.from_dict({
+            "name": "t", "mti": "0200", "message_format": "ISO", "required_elements": [3, 48, 126],
+            "subfield_layouts": {"48": "pos"}})
+        self.assertNotIn("subfield_layouts", template.to_dict())
+        self.assertEqual(MessageTemplate.from_dict(template.to_dict()), template)
 
     def test_missing_layout(self):
         with self.assertRaises(MessageGenerationError):
-            subfields.layouts_for_template(self.template, [POSITIONAL])
+            subfields.layouts_for_test_message(self.step, _defs(POSITIONAL))
+
+    def test_layout_not_chosen(self):
+        step = TestMessage(name="m", template_name="t", element_values={
+            48: TestCaseValue(TestCaseValueType.SUBFIELDS, subfields={"01": "12"})})
+        with self.assertRaises(MessageGenerationError):
+            subfields.layouts_for_test_message(step, _defs(POSITIONAL))
 
     def test_generate_and_parse_message(self):
-        layouts = subfields.layouts_for_template(self.template, [POSITIONAL, BASE24])
-        step = TestMessage(name="m", template_name="t", element_values={
-            3: TestCaseValue(TestCaseValueType.FIXED, "000000"),
-            48: TestCaseValue(TestCaseValueType.SUBFIELDS, subfields={"01": "12", "02": "AB"}),
-            126: TestCaseValue(TestCaseValueType.SUBFIELDS, subfields={"C0": "ABC"}),
-        })
-        msg = MessageGenerator(subfield_layouts=layouts).generate(step, "000001", "0200")
+        layouts = subfields.layouts_for_test_message(self.step, _defs(POSITIONAL, BASE24))
+        self.assertEqual(set(layouts), {48, 126})
+        msg = MessageGenerator(subfield_layouts=layouts).generate(self.step, "000001", "0200")
         parsed = ISOMessage.from_bytes(msg.get_message_bytes())
         self.assertEqual(subfields.decode(POSITIONAL, parsed.elements[48].value), {"01": "12", "02": "AB"})
         self.assertEqual(subfields.decode(BASE24, parsed.elements[126].value), {"C0": "ABC"})
 
     def test_test_message_dict_roundtrip(self):
-        step = TestMessage(name="m", template_name="t", element_values={
-            48: TestCaseValue(TestCaseValueType.SUBFIELDS, value="12", subfields={"01": "12"}),
-            3: TestCaseValue(TestCaseValueType.FIXED, "000000")})
-        self.assertEqual(TestMessage.from_dict(step.to_dict()), step)
-        self.assertNotIn("subfields", step.to_dict()["element_values"]["3"])
+        self.assertEqual(TestMessage.from_dict(self.step.to_dict()), self.step)
+        self.assertEqual(self.step.to_dict()["element_values"]["48"]["layout"], "pos")
+        self.assertNotIn("subfields", self.step.to_dict()["element_values"]["3"])
+        self.assertNotIn("layout", self.step.to_dict()["element_values"]["3"])
 
 
 if __name__ == "__main__":

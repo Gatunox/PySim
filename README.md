@@ -16,7 +16,7 @@ An ISO 8583 simulator for the terminal. PySim builds, sends, receives and valida
   - `INCREMENT`: the request's value plus one.
   - `RANDOM`: a random value.
   - From a card: PAN, track 2, expiry and so on.
-  - `SUBFIELDS`: positional, bitmap or BASE24 / custom token layouts, used for DE-48, DE-126 and similar fields.
+  - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
 - **Test sequences** chain test messages into request/response exchanges:
   - Responses are checked against what was expected: Pass, Warning (missing or extra DEs) or Fail (different MTI or values).
   - A sequence can be run up to 10 times in a row.
@@ -24,6 +24,7 @@ An ISO 8583 simulator for the terminal. PySim builds, sends, receives and valida
   - Visa CVN 10 and 18/22;
   - M/Chip CVN 10, 11, 14 and 15.
 - **Crypto.** DES/3DES is written in the project: PIN block format 0, KCV, ARQC.
+- **Definitions per network.** `lib/iso_definitions.py` defines every DE, its allowed contents, validations, code tables and subfield layouts. `lib/visa_definitions.py`, `lib/mds_definitions.py` and `lib/bnet_definitions.py` declare only what differs for that network; everything else comes from ISO.
 - **Logs.** Every exchange is logged side by side, request and response, with subfields broken out.
 
 ## Requirements
@@ -74,7 +75,8 @@ The host simulator only speaks the `ISO` format.
 | `pysim.py` | Entry point |
 | `cli/` | The screens, one state per menu |
 | `core/` | Application context, data models, data managers, network |
-| `lib/` | Field definitions, message building, validation, subfields, EMV, DES, logging |
+| `lib/` | Message building, validation, subfields, EMV, DES, logging |
+| `lib/*_definitions.py` | Field definitions and subfield layouts: ISO, plus the VISA, MDS and BNET overrides |
 | `lib/formats/` | Wire formats (`ISO`, `MDS`, `BNET`, `VISA`) |
 | `data/` | Configuration and test data as JSON (the keys and cards are test values) |
 | `tests/` | Unit tests |

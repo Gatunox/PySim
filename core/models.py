@@ -185,10 +185,12 @@ class TestCaseValue:
     value_type: TestCaseValueType
     value: str = ""
     subfields: Dict[str, str] = field(default_factory=dict)  # only used by SUBFIELDS
+    layout: str = ""  # SubfieldLayout name, only used by SUBFIELDS
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
         d['value_type'] = self.value_type.name
         if not self.subfields: del d['subfields']
+        if not self.layout: del d['layout']
         return d
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'TestCaseValue':
@@ -206,15 +208,12 @@ class MessageTemplate:
     mti: str
     message_format: str
     required_elements: List[int] = field(default_factory=list)
-    subfield_layouts: Dict[int, str] = field(default_factory=dict)  # DE number -> SubfieldLayout name
     def to_dict(self) -> Dict[str, Any]:
-        d = asdict(self)
-        if not self.subfield_layouts: del d['subfield_layouts']
-        return d
+        return asdict(self)
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'MessageTemplate':
         data = dict(data)
-        data['subfield_layouts'] = {int(k): v for k, v in data.get('subfield_layouts', {}).items()}
+        data.pop('subfield_layouts', None)  # layouts are chosen per DE in each test message now
         return cls(**data)
 
 @dataclass

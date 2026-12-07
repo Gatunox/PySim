@@ -8,7 +8,7 @@ from typing import Type
 from datetime import date, datetime
 from .data_manager import (
     BaseManager, BankManager, ConnectionManager, KeyManager, PrefixManager,
-    CardManager, MessageTemplateManager, TestSequenceManager, TestMessageManager, SubfieldLayoutManager
+    CardManager, MessageTemplateManager, TestSequenceManager, TestMessageManager
 )
 from .models import (
     ConnectionValue, MessageTemplate, TestSequence, Card, Bank, Prefix, TestMessage
@@ -70,7 +70,6 @@ class Context:
         self.message_template_manager = MessageTemplateManager()
         self.test_sequence_manager = TestSequenceManager()
         self.test_message_manager = TestMessageManager()
-        self.subfield_layout_manager = SubfieldLayoutManager()
         self.editing_manager: BaseManager | None = None
         self.editing_item_index: int | None = None
         self.active_work_in_progress: object | None = None
@@ -288,7 +287,6 @@ class Context:
         self.test_sequence_manager.load()
         self.card_manager.load()
         self.test_message_manager.load()
-        self.subfield_layout_manager.load()
 
     def is_connected(self) -> bool: return self.is_connected_flag
     def clear_error(self): self.error_message = ""

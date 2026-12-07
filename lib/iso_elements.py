@@ -1,8 +1,9 @@
 # file: lib/iso_elements.py
 
+import inspect
 import logging
 from abc import ABC, abstractmethod
-from . import iso_definitions
+from .definitions import ISO
 from . import validators
 from .log import trace_calls
 from .exceptions import MessageGenerationError
@@ -35,20 +36,25 @@ class ElementFactory(ABC):
     def get_element(self, *args, **kwargs) -> Element: pass
 
 class ISOElementFactory(ElementFactory):
+    """Builds elements with one network's definitions (ISO's by default)."""
+    def __init__(self, definitions=None):
+        self.definitions = definitions or ISO
+
     @trace_calls
     def get_element(self, number: int, value: str, name: str = None) -> Element:
-        return ISODataElement(number, value, name)
+        return ISODataElement(number, value, name, self.definitions)
 
 class ISODataElement(Element):
     @trace_calls
-    def __init__(self, number: int, value: str, name: str = None):
+    def __init__(self, number: int, value: str, name: str = None, definitions=None):
         if not (1 <= number <= 128):
             raise MessageGenerationError("Element number is invalid.", f"Element number '{number}' is not valid.")
         
         self.number = number; self.value = value
-        
+        self.definitions = definitions or ISO
+
         try:
-            definition = iso_definitions.iso_data_element_definitions[number]
+            definition = self.definitions.iso_data_element_definitions[number]
             self.default_name, self.data_type, self.length_type, self.length = definition
         except KeyError:
             raise MessageGenerationError(f"No definition found for element.", f"No definition found for ISO data element {number}.", de_num=number)
@@ -91,9 +97,9 @@ class ISODataElement(Element):
 
     @trace_calls
     def _run_custom_validators(self):
-        """Runs any custom validation functions defined in iso_definitions."""
-        if self.number in iso_definitions.iso_data_element_validations:
-            validator_names = iso_definitions.iso_data_element_validations[self.number]
+        """Runs the custom validation functions the network's definitions list for this DE."""
+        if self.number in self.definitions.iso_data_element_validations:
+            validator_names = self.definitions.iso_data_element_validations[self.number]
             if not validator_names:
                 return
             
@@ -103,7 +109,10 @@ class ISODataElement(Element):
                     logger.warning(f"Validator function '{name}' not found for DE-{self.number}.")
                     continue
                 try:
-                    validator_func(self.value)
+                    if "definitions" in inspect.signature(validator_func).parameters:
+                        validator_func(self.value, definitions=self.definitions)  # checks codes against the network's tables
+                    else:
+                        validator_func(self.value)
                 except ValueError as e:
                     short_message = str(e)
                     full_detail = f"DE-{self.number} ({self.name}): Validation failed - {short_message} (Value: '{self.value}')"

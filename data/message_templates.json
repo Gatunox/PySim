@@ -143,11 +143,7 @@
             48,
             49,
             126
-        ],
-        "subfield_layouts": {
-            "48": "DE48 positional example",
-            "126": "DE126 BASE24 example"
-        }
+        ]
     },
     {
         "name": "subfields demo response",
@@ -166,10 +162,6 @@
             48,
             49,
             126
-        ],
-        "subfield_layouts": {
-            "48": "DE48 positional example",
-            "126": "DE126 BASE24 example"
-        }
+        ]
     }
 ]

@@ -72,7 +72,6 @@ class TestGeneratorDe55(unittest.TestCase):
         self.context = SimpleNamespace(
             message_template_manager=SimpleNamespace(data=[MessageTemplate(name="req", mti="0200", message_format="ISO",
                                                                            required_elements=[3, 4, 22, 49, 55])]),
-            subfield_layout_manager=SimpleNamespace(data=[]),
             card_manager=SimpleNamespace(data=[self.card], save=lambda: self.saved.append(1)),
             get_next_stan=lambda: "000001")
 

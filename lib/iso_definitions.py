@@ -271,7 +271,10 @@ iso_element_value_type_permissions = {
     15: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.CALCULATED], # Settlement date
     17: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.CALCULATED], # Capture date'
     35: [TestCaseValueType.FIXED, TestCaseValueType.COPY], # Track 2 data'
+    48: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.SUBFIELDS], # Additional data (private)
     55: [TestCaseValueType.FIXED, TestCaseValueType.CALCULATED], # ICC data: CALCULATED builds the ARQC from the card
+    63: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.SUBFIELDS], # Reserved (private)
+    126: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.SUBFIELDS], # Reserved for private use
     # ...
     # Add an entry for every DE you want to support.
     # If a DE is not in this dictionary, you can decide on a default behavior
@@ -280,6 +283,41 @@ iso_element_value_type_permissions = {
 
 # Default permissions for any DE not explicitly listed above.
 DEFAULT_VALUE_TYPE_PERMISSIONS = [TestCaseValueType.FIXED, TestCaseValueType.COPY]
+
+# Subfield layouts each DE can use: what every subfield carries and how the DE is split.
+# A test message picks one of a DE's layouts by name when its content is SUBFIELDS.
+#   type: 'positional' (one after another), 'bitmap' (a hex bitmap of bitmap_bits bits, ids are bit
+#         numbers) or 'token' (id + length tokens; token_format 'base24' or a dict with prefix,
+#         id_length, length_digits and separator).
+#   subfields: [id, name, data type, length type ('fixed', '.', '..', '...'), length or max length]
+subfield_layouts = {
+    48: {
+        "DE48 positional example": {"type": "positional", "subfields": [
+            [ "01",  "Terminal type",              "n",    "fixed",    2 ],
+            [ "02",  "Merchant reference",         "ans",  "..",      20 ],
+            [ "03",  "Channel indicator",          "an",   "fixed",    1 ],
+        ]},
+        "DE48 bitmap example": {"type": "bitmap", "bitmap_bits": 16, "subfields": [
+            [ "1",   "Terminal type",              "n",    "fixed",    2 ],
+            [ "2",   "Merchant reference",         "ans",  "..",      20 ],
+            [ "5",   "Free text",                  "ans",  "...",     99 ],
+        ]},
+    },
+    126: {
+        "DE126 BASE24 example": {"type": "token", "token_format": "base24", "subfields": [
+            [ "B2",  "EMV request data",           "ans",  "...",    158 ],
+            [ "B3",  "EMV discretionary data",     "ans",  "...",     80 ],
+            [ "C0",  "CVD / AVS data",             "ans",  "...",     26 ],
+            [ "04",  "Stand-in data",              "ans",  "...",     20 ],
+        ]},
+        "DE126 custom token example": {"type": "token",
+                                       "token_format": {"prefix": "", "id_length": 2, "length_digits": 3, "separator": ""},
+                                       "subfields": [
+            [ "NX",  "Network data",               "ans",  "...",     50 ],
+            [ "RF",  "Reference",                  "an",   "...",     20 ],
+        ]},
+    },
+}
 
 iso_country_alpha_codes = {
     'AF': 'Afghanistan',

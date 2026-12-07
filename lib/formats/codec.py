@@ -4,9 +4,9 @@ The message and its elements stay network-neutral (values as text, binary fields
 says how each part travels: ASCII or EBCDIC characters, BCD digits or raw bytes, and how lengths are prefixed.
 """
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
-from .. import iso_definitions
+from ..definitions import get_definitions
 from ..iso_elements import ISOElementFactory
 from ..iso_message import ISOMessage
 
@@ -26,10 +26,14 @@ class MessageFormat:
     binary: str = "hex"          # b fields: hex (ASCII hex digits) | binary (raw bytes)
     length_prefix: str = "ascii" # LL/LLL prefixes: ascii | ebcdic digits, or binary (one byte)
     header: object = None        # a Header that goes before the MTI, or None
-    definitions: dict = field(default_factory=dict)  # DE overrides of iso_definitions for this network
+
+    @property
+    def definitions(self):
+        """This network's definitions (lib/<network>_definitions.py), falling back to ISO's."""
+        return get_definitions(self.name)
 
     def definition(self, de_num: int):
-        return self.definitions.get(de_num) or iso_definitions.iso_data_element_definitions.get(de_num)
+        return self.definitions.element(de_num)
 
     # ── packing
     def pack(self, message: ISOMessage) -> bytes:
@@ -69,10 +73,10 @@ class MessageFormat:
         if self.header: raw = self.header.strip(raw)
         reader = _Reader(raw)
         mti = reader.take(2).hex() if self.mti == "bcd" else reader.take(4).decode(CHARSETS[self.mti])
-        message = ISOMessage(mti=mti)
+        message = ISOMessage(mti=mti, definitions=self.definitions)
         bits = self._read_bitmap(reader)
         if bits[0] == "1": bits += self._read_bitmap(reader)
-        factory = ISOElementFactory()
+        factory = ISOElementFactory(self.definitions)
         for i, bit in enumerate(bits):
             de_num = i + 1
             if bit != "1" or de_num == 1: continue

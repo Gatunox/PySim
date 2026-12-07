@@ -3,7 +3,7 @@
 import re
 import string
 from datetime import datetime
-from .iso_definitions import iso_data_procesing_codes, iso_currency_codes, iso_data_element_pos_entry_mode, iso_mcc_codes
+from . import iso_definitions
 
 """
 A collection of generic, reusable data validation functions.
@@ -181,31 +181,31 @@ def is_alpha_or_numeric(value: str) -> bool:
     return value.isalpha() or value.isdigit()
 
 # --- Custom DE Validators ---
-def is_iso_tran_code(value: str) -> bool:
+def is_iso_tran_code(value: str, definitions=iso_definitions) -> bool:
     """Validates the transaction code portion (first 2 digits) of a processing code."""
     if not value.isdigit() or len(value) != 2:
         raise ValueError(f"Transaction code '{value}' must be 2 digits.")
-    if value not in iso_data_procesing_codes['tran_codes']:
+    if value not in definitions.iso_data_procesing_codes['tran_codes']:
         raise ValueError(f"Transaction code '{value}' is not a valid.")
     return True
 
-def is_iso_from_acct(value: str) -> bool:
+def is_iso_from_acct(value: str, definitions=iso_definitions) -> bool:
     """Validates the 'from account' portion (middle 2 digits) of a processing code."""
     if not value.isdigit() or len(value) != 2:
         raise ValueError(f"'From' account code '{value}' must be 2 digits.")
-    if value not in iso_data_procesing_codes['acct_codes']:
+    if value not in definitions.iso_data_procesing_codes['acct_codes']:
         raise ValueError(f"'From' account code '{value}' is not a valid.")
     return True
 
-def is_iso_to_acct(value: str) -> bool:
+def is_iso_to_acct(value: str, definitions=iso_definitions) -> bool:
     """Validates the 'to account' portion (last 2 digits) of a processing code."""
     if not value.isdigit() or len(value) != 2:
         raise ValueError(f"'To' account code '{value}' must be 2 digits.")
-    if value not in iso_data_procesing_codes['acct_codes']:
+    if value not in definitions.iso_data_procesing_codes['acct_codes']:
         raise ValueError(f"'To' account code '{value}' is not a valid.")
     return True
 
-def is_iso_processing_code(value: str) -> bool:
+def is_iso_processing_code(value: str, definitions=iso_definitions) -> bool:
     """Validates a full 6-digit ISO 8583 processing code (DE 3)."""
     if not value.isdigit() or len(value) != 6:
         raise ValueError("Processing Code must be 6 digits long.")
@@ -215,13 +215,13 @@ def is_iso_processing_code(value: str) -> bool:
     to_acct = value[4:6]
     
     # Each sub-validator will raise its own specific error if it fails
-    is_iso_tran_code(tran_code)
-    is_iso_from_acct(from_acct)
-    is_iso_to_acct(to_acct)
+    is_iso_tran_code(tran_code, definitions)
+    is_iso_from_acct(from_acct, definitions)
+    is_iso_to_acct(to_acct, definitions)
     
     return True
 
-def is_valid_currency_code_numeric(value: str) -> bool:
+def is_valid_currency_code_numeric(value: str, definitions=iso_definitions) -> bool:
     """
     Validates that a 3-digit numeric string is a valid ISO 4217 currency code
     by checking if it exists as a key in the iso_currency_codes dictionary.
@@ -234,11 +234,11 @@ def is_valid_currency_code_numeric(value: str) -> bool:
     """
     if not (isinstance(value, str) and value.isdigit() and len(value) == 3):
         raise ValueError("Currency code must be a 3-digit numeric string.")
-    if value not in iso_currency_codes:
+    if value not in definitions.iso_currency_codes:
         raise ValueError(f"Currency code '{value}' is not a valid ISO 4217 numeric code.")
     return True
 
-def is_valid_pos_entry_mode(value: str) -> bool:
+def is_valid_pos_entry_mode(value: str, definitions=iso_definitions) -> bool:
     """
     Validates a 3-digit POS Entry Mode (DE-22) string.
 
@@ -259,13 +259,13 @@ def is_valid_pos_entry_mode(value: str) -> bool:
     pan_mode = value[0:2]
     pin_capability = value[2]
 
-    if pan_mode not in iso_data_element_pos_entry_mode['pan_entry_modes']:
+    if pan_mode not in definitions.iso_data_element_pos_entry_mode['pan_entry_modes']:
         raise ValueError(f"Invalid PAN Entry Mode '{pan_mode}'. It is not a defined code.")
-    if pin_capability not in iso_data_element_pos_entry_mode['pin_entry_capabilities']:
+    if pin_capability not in definitions.iso_data_element_pos_entry_mode['pin_entry_capabilities']:
         raise ValueError(f"Invalid PIN Entry Capability '{pin_capability}'. It is not a defined code.")
     return True
 
-def is_valid_mcc(value: str) -> bool:
+def is_valid_mcc(value: str, definitions=iso_definitions) -> bool:
     """
     Validates that a 4-digit numeric string is a valid Merchant Category Code (MCC)
     by checking if it exists as a key in the iso_mcc_codes dictionary.
@@ -278,7 +278,7 @@ def is_valid_mcc(value: str) -> bool:
     """
     if not (isinstance(value, str) and value.isdigit() and len(value) == 4):
         raise ValueError("MCC must be a 4-digit numeric string.")
-    if value not in iso_mcc_codes:
+    if value not in definitions.iso_mcc_codes:
         raise ValueError(f"MCC '{value}' is not a defined Merchant Category Code.")
     return True
 

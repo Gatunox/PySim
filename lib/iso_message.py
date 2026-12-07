@@ -2,16 +2,18 @@
 
 import logging
 from .iso_elements import ISODataElement, ISOElementFactory
+from .definitions import ISO
 from .log import trace_calls
 
 logger = logging.getLogger(__name__)
 
 class ISOMessage:
     @trace_calls
-    def __init__(self, mti: str):
+    def __init__(self, mti: str, definitions=None):
         if not mti or len(mti) != 4 or not mti.isdigit():
             raise ValueError(f"Invalid MTI: '{mti}'")
         self.mti = mti
+        self.definitions = definitions or ISO  # the network's definitions (lib/definitions.py)
         self.elements: dict[int, ISODataElement] = {}
 
     @trace_calls
@@ -83,8 +85,8 @@ class ISOMessage:
         # --- THE FIX IS APPLIED HERE ---
         
         response_mti = request_msg.mti[:2] + '1' + request_msg.mti[3]
-        response_msg = cls(response_mti)
-        factory = ISOElementFactory() # Need the factory to create elements
+        response_msg = cls(response_mti, request_msg.definitions)
+        factory = ISOElementFactory(request_msg.definitions) # Need the factory to create elements
 
         # Copy elements from the request
         for de_num, element in request_msg.elements.items():

@@ -2,7 +2,7 @@ import json
 import logging
 from pathlib import Path
 from typing import List, Type, TypeVar
-from .models import Bank, ConnectionValue, Prefix, Keys, Card, MessageTemplate, TestSequence, TestMessage, SubfieldLayout
+from .models import Bank, ConnectionValue, Prefix, Keys, Card, MessageTemplate, TestSequence, TestMessage
 
 _DATA_DIR = Path(__file__).parent.parent / 'data'
 
@@ -90,7 +90,3 @@ class TestSequenceManager(BaseManager):
 class TestMessageManager(BaseManager):
     def __init__(self, file_path: str = None):
         super().__init__(file_path or str(_DATA_DIR / 'test_messages.json'), TestMessage)
-
-class SubfieldLayoutManager(BaseManager):
-    def __init__(self, file_path: str = None):
-        super().__init__(file_path or str(_DATA_DIR / 'subfield_layouts.json'), SubfieldLayout)

@@ -74,7 +74,6 @@ class TestGenerateExpected(unittest.TestCase):
         self.context = SimpleNamespace(
             message_template_manager=SimpleNamespace(data=[MessageTemplate(name="resp", mti="0210", message_format="ISO",
                                                                            required_elements=[3, 7, 11, 39])]),
-            subfield_layout_manager=SimpleNamespace(data=[]),
             get_next_stan=lambda: self.stans.append(1) or "999999")
 
     def test_response_uses_request_stan_and_copies(self):

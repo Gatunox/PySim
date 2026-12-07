@@ -1,20 +1,10 @@
+import inspect
 import logging
 import math
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
 from core.models import TestMessage, TestCaseValue, TestCaseValueType
-from lib.iso_definitions import (
-    iso_data_element_definitions,
-    CARD_DE_MAP,
-    iso_element_value_type_permissions,
-    DEFAULT_VALUE_TYPE_PERMISSIONS,
-    iso_data_element_data_types,
-    iso_data_element_length_types,
-    iso_data_element_validations,
-    iso_mcc_codes,
-    iso_country_numeric_codes,
-    iso_currency_codes,
-)
+from lib.definitions import get_definitions
 from lib.validators import (
     is_iso_processing_code,
     is_valid_date_mmdd,
@@ -251,7 +241,8 @@ class CreateTestMessageState(State):
         if not template:
             self.error = f"Template '{self.temp_data['template_name']}' not found."
             return "back"
-        
+        defs = get_definitions(template.message_format)
+
         while True:
             # Display template.required_elements plus user-added elements, excluding deleted elements
             element_nums = sorted(set(template.required_elements).union(self.temp_data["element_values"].keys()) - self.deleted_elements)
@@ -264,7 +255,7 @@ class CreateTestMessageState(State):
             if not element_nums:
                 body.append("    No data elements configured.")
             for de_num in element_nums_on_page:
-                de_name = iso_data_element_definitions.get(de_num, ["Unknown"])[0]
+                de_name = defs.iso_data_element_definitions.get(de_num, ["Unknown"])[0]
                 de_name_padded = de_name.ljust(30, " ") if len(de_name) <= 30 else de_name[:27] + "..."
                 current_value = self.temp_data["element_values"].get(de_num, TestCaseValue(TestCaseValueType.FIXED, ""))
                 value_type = "CARD " if current_value.value_type == TestCaseValueType.FROM_CARD else current_value.value_type.name
@@ -357,11 +348,12 @@ class CreateTestMessageState(State):
 
     @trace_calls
     def _configure_element(self, context, de_num, current_tcv, template):
-        title = f"Configure DE-{de_num} - {iso_data_element_definitions.get(de_num, ['Unknown'])[0]}"
-        de_name, data_type, length_type, max_length = iso_data_element_definitions.get(de_num, ["Unknown", "ans", "fixed", 0])
-        format_display = iso_data_element_data_types.get(data_type, data_type)
+        defs = get_definitions(template.message_format)
+        title = f"Configure DE-{de_num} - {defs.iso_data_element_definitions.get(de_num, ['Unknown'])[0]}"
+        de_name, data_type, length_type, max_length = defs.iso_data_element_definitions.get(de_num, ["Unknown", "ans", "fixed", 0])
+        format_display = defs.iso_data_element_data_types.get(data_type, data_type)
         length_display = f"{length_type} ({max_length})" if length_type != "fixed" else f"fixed ({max_length})"
-        allowed_types = iso_element_value_type_permissions.get(de_num, DEFAULT_VALUE_TYPE_PERMISSIONS)
+        allowed_types = defs.value_type_permissions(de_num)
         mti_response = int(template.mti[2]) in [1, 3, 5, 7]
         body = [
             f"  Format: {format_display}",
@@ -375,11 +367,14 @@ class CreateTestMessageState(State):
             3: TestCaseValueType.COPY,
             4: TestCaseValueType.INCREMENT,
             5: TestCaseValueType.RANDOM,
+            6: TestCaseValueType.SUBFIELDS,
         }
         has_select = de_num in [2, 18, 19, 49, 50, 51]
-        layout = self._get_layout(context, template, de_num)
-        if layout:
-            body.append(f"  Subfields: {layout.name} ({layout.layout_type})"[:ui.columns])
+        is_subfields = current_tcv.value_type == TestCaseValueType.SUBFIELDS
+        layout = self._get_layout(defs, de_num, current_tcv) if is_subfields else None
+        if is_subfields:
+            layout_text = f"{layout.name} ({layout.layout_type})" if layout else "Not Set"
+            body.append(f"  Subfields: {layout_text}"[:ui.columns])
         valid_options = []
         for i, (key, value_type) in enumerate(type_options.items(), 1):
             if value_type in allowed_types and (value_type != TestCaseValueType.COPY or mti_response):
@@ -387,8 +382,9 @@ class CreateTestMessageState(State):
 
         select_action = "/Select" if has_select else ""
         content_action = "/Content" if len(valid_options) > 1 or any(opt[1] != "FIXED" for opt in valid_options) else ""
+        layout_action = "/Layout" if is_subfields else ""
         subfields_action = ("/Subfields (/sf)" if has_select else "/Subfields") if layout else ""
-        actions = " ".join(filter(None, [select_action, content_action, subfields_action]))
+        actions = " ".join(filter(None, [select_action, content_action, layout_action, subfields_action]))
         action_hint = f"Actions: {actions}" if actions else None
 
         content_display = "CARD " if current_tcv.value_type == TestCaseValueType.FROM_CARD else current_tcv.value_type.name
@@ -407,7 +403,7 @@ class CreateTestMessageState(State):
                 remaining = remaining[60:]
         commands = ["Back"]
         page_info = "Configure Element"
-        prompt = "Enter Value: " if (len(valid_options) == 1 and valid_options[0][1] == "FIXED" and not has_select and not layout) else "Enter Value or Action: "
+        prompt = "Enter Value: " if (len(valid_options) == 1 and valid_options[0][1] == "FIXED" and not has_select) else "Enter Value or Action: "
         self.error = ""
         while True:
             choice = self._render_screen(context, title, body, commands, page_info, prompt, action_hint=action_hint)
@@ -417,12 +413,19 @@ class CreateTestMessageState(State):
                 if choice.startswith("/"):
                     cmd = choice[1:].lower()
                     if cmd in ["s", "select"] and has_select:
-                        value = self._select_card(context, template) if de_num == 2 else self._select_predefined_value(context, de_num, max_length)
+                        value = self._select_card(context, template) if de_num == 2 else self._select_predefined_value(context, defs, de_num, max_length)
                         if value:
                             self.temp_data["element_values"][de_num] = TestCaseValue(value_type=TestCaseValueType.FIXED, value=value)
                             if de_num == 2:
                                 self.temp_data["card_name"] = value
                                 self.temp_data["element_values"][de_num] = TestCaseValue(value_type=TestCaseValueType.FROM_CARD, value=value)
+                            return
+                        continue
+                    elif is_subfields and cmd in ["l", "layout"]:
+                        new_tcv = self._choose_layout(context, defs, de_num, current_tcv)
+                        if new_tcv:
+                            self.temp_data["element_values"][de_num] = new_tcv
+                            self._configure_element(context, de_num, new_tcv, template)  # shows /Subfields
                             return
                         continue
                     elif layout and (cmd in ["sf", "subfields"] or (cmd == "s" and not has_select)):
@@ -438,7 +441,11 @@ class CreateTestMessageState(State):
                             value_type_num = int(choice)
                             for num, name in valid_options:
                                 if value_type_num == num:
-                                    self.temp_data["element_values"][de_num] = TestCaseValue(value_type=type_options.get(num))
+                                    new_tcv = current_tcv if type_options.get(num) == current_tcv.value_type == TestCaseValueType.SUBFIELDS \
+                                        else TestCaseValue(value_type=type_options.get(num))
+                                    self.temp_data["element_values"][de_num] = new_tcv
+                                    if new_tcv.value_type == TestCaseValueType.SUBFIELDS:
+                                        self._configure_element(context, de_num, new_tcv, template)  # shows /Subfields
                                     return
                             self.error = f"Error: Invalid content type number."
                         except ValueError:
@@ -458,10 +465,10 @@ class CreateTestMessageState(State):
                     if data_type == "n" and not value.isdigit():
                         self.error = f"Error: Value must be numeric only."
                         continue
-                    validations = iso_data_element_validations.get(de_num, [])
+                    validations = defs.iso_data_element_validations.get(de_num, [])
                     for validation_func in validations:
                         func = globals().get(validation_func)
-                        if func and not func(value):
+                        if func and not (func(value, definitions=defs) if "definitions" in inspect.signature(func).parameters else func(value)):
                             self.error = f"Error: Value '{value}' is not valid for DE-{de_num} according to {validation_func}."
                             continue
                     self.temp_data["element_values"][de_num] = TestCaseValue(value_type=TestCaseValueType.FIXED, value=value)
@@ -471,6 +478,11 @@ class CreateTestMessageState(State):
                 self.error = f"Error: {str(e)}"
                 continue
 
+    def _definitions(self, context):
+        """Definitions of the format of the test message's template (ISO's if the template is gone)."""
+        template = next((t for t in context.message_template_manager.data if t.name == self.temp_data.get("template_name")), None)
+        return get_definitions(template.message_format if template else "ISO")
+
     @staticmethod
     def _value_display(tcv) -> str:
         """Text shown for a DE value; SUBFIELDS values are shown as id=value pairs."""
@@ -478,15 +490,33 @@ class CreateTestMessageState(State):
             return " ".join(f"{k}={v}" for k, v in tcv.subfields.items()) or "Not Set"
         return tcv.value if tcv.value else "Not Set"
 
-    def _get_layout(self, context, template, de_num):
-        """The subfield layout the template assigns to this DE, or None."""
-        if de_num not in template.subfield_layouts:
+    def _get_layout(self, defs, de_num, tcv):
+        """The subfield layout chosen for a SUBFIELDS value, or None."""
+        if not tcv.layout:
             return None
-        try:
-            return subfields.layouts_for_template(template, context.subfield_layout_manager.data).get(de_num)
-        except MessageGenerationError as e:
-            self.error = f"Error: {e.full_detail}"
-            return None
+        layout = defs.layout(de_num, tcv.layout)
+        if not layout:
+            self.error = f"Error: {defs.name} defines no subfield layout '{tcv.layout}' for DE-{de_num}."
+        return layout
+
+    def _choose_layout(self, context, defs, de_num, current_tcv):
+        """Asks which of the DE's subfield layouts builds it; returns the new SUBFIELDS value, or None if nothing was chosen."""
+        layouts = defs.layouts(de_num)
+        if not layouts:
+            self.error = f"Error: {defs.name} defines no subfield layouts for DE-{de_num} (subfield_layouts in its definitions)."; return None
+        body = [f"  Current: {current_tcv.layout or 'Not Set'}", ""]
+        body += [f"    {i}. {l.name} ({l.layout_type})"[:ui.columns] for i, l in enumerate(layouts, start=1)]
+        self.error = ""
+        while True:
+            choice = self._render_screen(context, f"Subfield layout for DE-{de_num}", body, ["Back"], "Subfield Layout", "Enter number: ")
+            if choice in ["b", "back"]:
+                return None
+            if choice.isdigit() and 1 <= int(choice) <= len(layouts):
+                name = layouts[int(choice) - 1].name
+                if name == current_tcv.layout:
+                    return current_tcv
+                return TestCaseValue(TestCaseValueType.SUBFIELDS, layout=name)  # values of another layout do not carry over
+            self.error = "Error: Invalid number."
 
     @trace_calls
     def _configure_subfields(self, context, de_num, layout, current_tcv):
@@ -530,7 +560,7 @@ class CreateTestMessageState(State):
                 except MessageGenerationError as e:
                     self.error = f"Error: {e}"; continue
                 ordered = {sf.id: values[sf.id] for sf in layout.subfields if sf.id in values}
-                self.temp_data["element_values"][de_num] = TestCaseValue(TestCaseValueType.SUBFIELDS, subfields=ordered)
+                self.temp_data["element_values"][de_num] = TestCaseValue(TestCaseValueType.SUBFIELDS, subfields=ordered, layout=layout.name)
                 return
             if not choice.isdigit() or not (1 <= int(choice) <= len(layout.subfields)):
                 self.error = "Error: Invalid subfield number."; continue
@@ -575,7 +605,7 @@ class CreateTestMessageState(State):
                 self.temp_data["card_name"] = card.name
                 pan_value = card.pan
                 self.temp_data["element_values"][2] = TestCaseValue(value_type=TestCaseValueType.FROM_CARD, value=pan_value)
-                for card_de_num, field in CARD_DE_MAP.items():
+                for card_de_num, field in get_definitions(template.message_format).CARD_DE_MAP.items():
                     value = getattr(card, field)() if callable(getattr(card, field)) else getattr(card, field)
                     if value and card_de_num in template.required_elements:
                         self.temp_data["element_values"][card_de_num] = TestCaseValue(value_type=TestCaseValueType.FROM_CARD, value=str(value))
@@ -588,14 +618,14 @@ class CreateTestMessageState(State):
         return None
 
     @trace_calls
-    def _select_predefined_value(self, context, de_num, max_length):
+    def _select_predefined_value(self, context, defs, de_num, max_length):
         title = f"Select Value for DE-{de_num}"
         if de_num == 18:
-            options = iso_mcc_codes
+            options = defs.iso_mcc_codes
         elif de_num == 19:
-            options = iso_country_numeric_codes
+            options = defs.iso_country_numeric_codes
         elif de_num in [49, 50, 51]:
-            options = iso_currency_codes
+            options = defs.iso_currency_codes
         else:
             return None
         original_page = self.list_page  # Store original page from _page_configure_elements
@@ -657,7 +687,7 @@ class CreateTestMessageState(State):
             start = self.list_page * ui.page_size(9)
             elements_on_page = element_list[start : start + ui.page_size(9)]
             for de_num, tcv in elements_on_page:
-                de_name = iso_data_element_definitions.get(de_num, ["Unknown"])[0]
+                de_name = self._definitions(context).iso_data_element_definitions.get(de_num, ["Unknown"])[0]
                 de_name_padded = de_name.ljust(30, " ") if len(de_name) <= 30 else de_name[:27] + "..."
                 value_str = self._value_display(tcv) if (tcv.value or tcv.subfields) else ""
                 display = f"      DE-{de_num:<3} {de_name_padded} - {tcv.value_type.name} {value_str}"

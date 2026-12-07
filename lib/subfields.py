@@ -1,7 +1,7 @@
 # file: lib/subfields.py
 """Build and parse data elements made of subfields (positional, bitmap or token layouts)."""
 
-from core.models import SubfieldDef, SubfieldLayout
+from core.models import SubfieldDef, SubfieldLayout, TestCaseValueType
 from .exceptions import MessageGenerationError
 from .iso_elements import CONTENT_VALIDATOR_MAP
 
@@ -182,15 +182,22 @@ def _decode(layout: SubfieldLayout, raw: str) -> dict[str, str]:
     return values
 
 
-def layouts_for_template(template, layouts: list[SubfieldLayout]) -> dict[int, SubfieldLayout]:
-    """Returns {DE number: layout} for a message template, failing if a layout name is missing."""
-    by_name = {layout.name: layout for layout in layouts}
+def layouts_for_test_message(test_message, definitions) -> dict[int, SubfieldLayout]:
+    """Returns {DE number: layout} for the SUBFIELDS values of a test message, failing if a layout is unset or
+    is not one of that DE's layouts in the network's definitions (lib/definitions.py)."""
     result = {}
-    for de_num, layout_name in (template.subfield_layouts or {}).items():
-        if layout_name not in by_name:
+    for de_num, tcv in test_message.element_values.items():
+        if tcv.value_type != TestCaseValueType.SUBFIELDS:
+            continue
+        if not tcv.layout:
             raise MessageGenerationError(
-                f"Subfield layout '{layout_name}' not found",
-                f"Template '{template.name}' uses subfield layout '{layout_name}' for DE-{de_num}, "
-                f"but it is not defined in subfield_layouts.json.", de_num)
-        result[de_num] = by_name[layout_name]
+                f"No subfield layout for DE-{de_num}",
+                f"DE-{de_num} of test message '{test_message.name}' is SUBFIELDS, but no subfield layout was chosen for it.", de_num)
+        layout = definitions.layout(de_num, tcv.layout)
+        if not layout:
+            raise MessageGenerationError(
+                f"Subfield layout '{tcv.layout}' not found",
+                f"Test message '{test_message.name}' uses subfield layout '{tcv.layout}' for DE-{de_num}, "
+                f"but {definitions.name} defines no such layout for DE-{de_num}.", de_num)
+        result[de_num] = layout
     return result

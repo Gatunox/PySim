@@ -7,7 +7,7 @@ from .State import State, clear_screen_full as clear_screen
 from .ui import ui
 from core.types import TestCaseMessageFormat 
 from core.models import MessageTemplate
-from lib.iso_definitions import iso_message_types, iso_data_element_definitions
+from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -58,7 +58,6 @@ class CreateMessageTemplateState(State):
         # The calling state (ConfigureTemplateMessageMenuState) is responsible for providing
         # the correct starting data (blank for new, copied for copy, original for modify).
         self.temp_data = context.active_work_in_progress.to_dict()
-        self.temp_data.setdefault('subfield_layouts', {})
 
         # Set the correct starting page based on the operation.
         # New operations start at the beginning (page 0).
@@ -149,7 +148,7 @@ class CreateMessageTemplateState(State):
     def _page_get_mti(self, context):
         while True:
             title = f"Step 3 of 4: Enter MTI for '{self.temp_data['name']}'"
-            mti = self.temp_data['mti']; mti_desc = f" ({iso_message_types.get(mti, 'N/A')})" if mti else ""
+            mti = self.temp_data['mti']; mti_desc = f" ({self._defs().iso_message_types.get(mti, 'N/A')})" if mti else ""
             body = [f"  Message Type Indicator (MTI): {mti}{mti_desc}"]
             action_hint = "Actions: /[S]elect MTI"; nav_cmds = ["[P]rev Step", "[N]ext Step"]
             commands = ["  ".join(nav_cmds), "[B]ack (Cancel)"]; page_info = "Field Entry"; prompt = "Enter value or command: "
@@ -167,14 +166,14 @@ class CreateMessageTemplateState(State):
             
             value = choice if choice not in ['p', 'n', 'b', '/s'] else mti
             if not value.strip(): self.error = "MTI cannot be empty."; continue
-            if value not in iso_message_types: self.error = f"'{value}' is not a valid standard MTI."; continue
+            if value not in self._defs().iso_message_types: self.error = f"'{value}' is not a valid standard MTI."; continue
             
             self.temp_data['mti'] = value
             if choice == 'n' or (self.is_editing and value): self.page += 1; return None
             
     @trace_calls
     def _select_mti_from_list(self, context):
-        mti_list = list(iso_message_types.items()); total_pages = math.ceil(len(mti_list) / ui.page_size(10))
+        mti_list = list(self._defs().iso_message_types.items()); total_pages = math.ceil(len(mti_list) / ui.page_size(10))
         while True:
             start = self.mti_list_page * ui.page_size(10); mtis_on_page = mti_list[start : start + ui.page_size(10)]
             title = None 
@@ -200,6 +199,10 @@ class CreateMessageTemplateState(State):
                 return True
             except (ValueError, IndexError): self.error = "Invalid selection."
     
+    def _defs(self):
+        """Definitions of the template's format (chosen in the first step)."""
+        return get_definitions(self.temp_data.get('message_format'))
+
     @trace_calls
     def _page_get_elements(self, context):
         while True: # Main loop for this page
@@ -210,12 +213,10 @@ class CreateMessageTemplateState(State):
             
             body = [f"  Data Elements ({len(elements)} Added)"]
             for i, de_num in enumerate(elements_on_page, start=start_index):
-                de_name = iso_data_element_definitions.get(de_num, ["Unknown"])[0]
-                layout_name = self.temp_data['subfield_layouts'].get(de_num)
-                layout_text = f" - Subfields: {layout_name}" if layout_name else ""
-                body.append(f"    {i+1}. DE-{de_num:<3} ({de_name}){layout_text}"[:ui.columns])
+                de_name = self._defs().iso_data_element_definitions.get(de_num, ["Unknown"])[0]
+                body.append(f"    {i+1}. DE-{de_num:<3} ({de_name})"[:ui.columns])
             
-            action_hint = "Actions: /delete /layout"
+            action_hint = "Actions: /delete"
             nav_cmds = ["[P]rev Page"] if self.element_page > 0 else ["[P]rev Step"]
             if self.element_page < total_pages - 1: nav_cmds.append("[N]ext Page")
             nav_cmds.append("[D]one")
@@ -247,47 +248,20 @@ class CreateMessageTemplateState(State):
                         de_num_to_del = int(del_choice_str)
                         if de_num_to_del not in self.temp_data['required_elements']: raise ValueError(f"DE-{de_num_to_del} is not in the list to delete.")
                         self.temp_data['required_elements'].remove(de_num_to_del)
-                        self.temp_data['subfield_layouts'].pop(de_num_to_del, None)
                     except (ValueError, IndexError) as e:
                         self.error = str(e)
-                    continue
-                elif cmd in ['l', 'layout']:
-                    self._assign_subfield_layout(context, title, body, pagination_text, action_hint)
                     continue
                 else: self.error = f"Unknown action '/{cmd}'."
             elif choice.isdigit():
                 try:
                     de_num = int(choice)
-                    if de_num not in iso_data_element_definitions: raise ValueError(f"DE-{de_num} is not a valid standard element.")
+                    if de_num not in self._defs().iso_data_element_definitions: raise ValueError(f"DE-{de_num} is not a valid standard element.")
                     if not (2 <= de_num <= 128): raise ValueError("DE must be between 2 and 128.")
                     if de_num in self.temp_data['required_elements']: raise ValueError(f"DE-{de_num} is already in the list.")
                     self.temp_data['required_elements'].append(de_num)
                     self.temp_data['required_elements'].sort()
                 except ValueError as e: self.error = str(e)
             elif choice: self.error = f"Invalid input '{choice}'. Please enter a number or a valid action."
-
-    @trace_calls
-    def _assign_subfield_layout(self, context, title, body, pagination_text, action_hint):
-        """Asks for a DE and assigns (or removes) the subfield layout used to build it."""
-        de_choice = self._render_screen(context, title, body, ["[B]ack"], "Subfield Layout", "Enter element number for the layout: ",
-                                        body_top_right_text=pagination_text, action_hint=action_hint)
-        if de_choice.lower() == 'b': return
-        if not de_choice.isdigit() or int(de_choice) not in self.temp_data['required_elements']:
-            self.error = "Enter a DE number from the list."; return
-        de_num = int(de_choice)
-        layouts = context.subfield_layout_manager.data
-        if not layouts:
-            self.error = "No subfield layouts defined in data/subfield_layouts.json."; return
-        current = self.temp_data['subfield_layouts'].get(de_num)
-        layout_body = [f"  Current: {current or 'None'}", "", "    0. None (plain value)"]
-        layout_body += [f"    {i}. {l.name} ({l.layout_type})"[:ui.columns] for i, l in enumerate(layouts, start=1)]
-        choice = self._render_screen(context, f"Subfield layout for DE-{de_num}", layout_body, ["[B]ack"], "Subfield Layout", "Enter number: ")
-        if choice.lower() == 'b': return
-        if choice == '0':
-            self.temp_data['subfield_layouts'].pop(de_num, None); return
-        if choice.isdigit() and 1 <= int(choice) <= len(layouts):
-            self.temp_data['subfield_layouts'][de_num] = layouts[int(choice) - 1].name; return
-        self.error = "Invalid selection."
 
     @trace_calls
     def _format_elements_for_display(self, elements: list, prefix: str) -> list:
@@ -309,8 +283,6 @@ class CreateMessageTemplateState(State):
         element_lines = self._format_elements_for_display(self.temp_data['required_elements'], "    Elements: ")
         body = [ "  Please review the template:", "", f"    Name:     {self.temp_data['name']}", f"    MTI:      {self.temp_data['mti']}", f"    Format:   {self.temp_data['message_format']}"]
         body.extend(element_lines)
-        for de_num, layout_name in sorted(self.temp_data['subfield_layouts'].items()):
-            body.append(f"    DE-{de_num} subfields: {layout_name}"[:ui.columns])
         commands = ["[S]ave and Exit", "[C]ancel"]; page_info = "Final Confirmation"
         prompt = "Would you like to save these changes?: "
         choice = self._render_screen(context, title, body, commands, page_info, prompt).lower()

@@ -116,8 +116,6 @@ class ConfigureTemplateMessageMenuState(State):
             f"    Format:   {template.message_format}"
         ]
         body.extend(element_lines)
-        for de_num, layout_name in sorted(template.subfield_layouts.items()):
-            body.append(f"    DE-{de_num} subfields: {layout_name}"[:ui.columns])
         commands = ["[M]odify | [B]ack"]
         page_info = "View Mode"
         prompt = "Enter command: "

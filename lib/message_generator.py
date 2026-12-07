@@ -3,11 +3,11 @@ import random
 from datetime import datetime, timezone
 
 from core.models import TestMessage, TestCaseValue, TestCaseValueType, SubfieldLayout
+from .definitions import ISO, get_definitions
 from . import emv
 from . import subfields
 from .iso_elements import ISOElementFactory
 from .iso_message import ISOMessage
-from . import iso_definitions
 from .log import trace_calls
 from .exceptions import MessageGenerationError
 
@@ -16,8 +16,9 @@ logger = logging.getLogger(__name__)
 class MessageGenerator:
     @trace_calls
     def __init__(self, previous_request: ISOMessage = None, previous_response: ISOMessage = None,
-                 subfield_layouts: dict[int, SubfieldLayout] = None, card=None):
-        self.element_factory = ISOElementFactory()
+                 subfield_layouts: dict[int, SubfieldLayout] = None, card=None, definitions=None):
+        self.definitions = definitions or ISO  # the network's definitions; ISO's by default
+        self.element_factory = ISOElementFactory(self.definitions)
         self.previous_request_elements = previous_request.elements if previous_request else {}
         self.previous_response_elements = previous_response.elements if previous_response else {}
         self.subfield_layouts = subfield_layouts or {}
@@ -35,9 +36,10 @@ class MessageGenerator:
     def generate_request(cls, context, test_message: TestMessage) -> ISOMessage:
         """Builds an outgoing request for a test message, using the next STAN."""
         template = cls._find_template(context, test_message)
-        layouts = subfields.layouts_for_template(template, context.subfield_layout_manager.data)
+        definitions = get_definitions(template.message_format)
+        layouts = subfields.layouts_for_test_message(test_message, definitions)
         card = cls._find_card(context, test_message)
-        message = cls(subfield_layouts=layouts, card=card).generate(test_message, context.get_next_stan(), template.mti)
+        message = cls(subfield_layouts=layouts, card=card, definitions=definitions).generate(test_message, context.get_next_stan(), template.mti)
         if 55 in message.elements and card:  # the chip counts every cryptogram it generates
             card.emv_data.atc = emv.next_atc(card.emv_data.atc)
             context.card_manager.save()
@@ -54,9 +56,11 @@ class MessageGenerator:
     def generate_expected(cls, context, test_message: TestMessage, stan: str, previous_request: ISOMessage = None) -> ISOMessage:
         """Builds the message a test message describes with a given STAN, without using up a new STAN."""
         template = cls._find_template(context, test_message)
-        layouts = subfields.layouts_for_template(template, context.subfield_layout_manager.data)
+        definitions = get_definitions(template.message_format)
+        layouts = subfields.layouts_for_test_message(test_message, definitions)
         card = cls._find_card(context, test_message)
-        return cls(previous_request=previous_request, subfield_layouts=layouts, card=card).generate(test_message, stan, template.mti)
+        return cls(previous_request=previous_request, subfield_layouts=layouts, card=card,
+                   definitions=definitions).generate(test_message, stan, template.mti)
 
     @staticmethod
     def _find_card(context, test_message: TestMessage):
@@ -66,7 +70,7 @@ class MessageGenerator:
     @trace_calls
     def generate(self, step: TestMessage, stan: str, template_mti: str) -> ISOMessage:
         logger.debug(f"Generating message for MTI {template_mti} from step using template '{step.template_name}'")
-        iso_message = ISOMessage(mti=template_mti)
+        iso_message = ISOMessage(mti=template_mti, definitions=self.definitions)
 
         for de_num, tcv in step.element_values.items():
             if de_num == 55 and tcv.value_type == TestCaseValueType.CALCULATED: continue  # signs the other elements, so it goes last
@@ -127,19 +131,19 @@ class MessageGenerator:
         
         elif value_type == TestCaseValueType.RANDOM:
             try:
-                de_def = iso_definitions.iso_data_element_definitions[de_num]
+                de_def = self.definitions.iso_data_element_definitions[de_num]
                 length = de_def[3]
                 return str(random.randint(0, (10**length) - 1)).zfill(length)
             except (ValueError, TypeError, KeyError):
                 short = f"RANDOM failed for DE-{de_num}"
-                full = f"RANDOM failed: Could not generate a random value for DE-{de_num}. Check if it has a valid definition with a fixed length in iso_definitions.py."
+                full = f"RANDOM failed: Could not generate a random value for DE-{de_num}. Check if it has a valid definition with a fixed length in the network's definitions."
                 raise MessageGenerationError(short, full)
 
         elif value_type == TestCaseValueType.SUBFIELDS:
             layout = self.subfield_layouts.get(de_num)
             if not layout:
                 short = f"No subfield layout for DE-{de_num}"
-                full = f"DE-{de_num} is configured with SUBFIELDS, but its template does not assign a subfield layout to it."
+                full = f"DE-{de_num} is configured with SUBFIELDS, but no subfield layout was chosen for it."
                 raise MessageGenerationError(short, full, de_num)
             return subfields.encode(layout, tcv.subfields, de_num)
 

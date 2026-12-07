@@ -138,7 +138,8 @@
                     "01": "07",
                     "02": "ORDER12345",
                     "03": "E"
-                }
+                },
+                "layout": "DE48 positional example"
             },
             "49": {
                 "value_type": "FIXED",
@@ -150,7 +151,8 @@
                 "subfields": {
                     "C0": "123 AVS",
                     "04": "STANDIN"
-                }
+                },
+                "layout": "DE126 BASE24 example"
             }
         }
     },
@@ -657,7 +659,8 @@
                     "01": "07",
                     "02": "ORDER12345",
                     "03": "E"
-                }
+                },
+                "layout": "DE48 positional example"
             },
             "49": {
                 "value_type": "COPY",
@@ -669,7 +672,8 @@
                 "subfields": {
                     "C0": "123 AVS",
                     "04": "STANDIN"
-                }
+                },
+                "layout": "DE126 BASE24 example"
             }
         }
     }

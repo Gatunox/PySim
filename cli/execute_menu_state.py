@@ -18,6 +18,7 @@ from lib.iso_message import ISOMessage
 from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message
 from lib import subfields
+from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
 from lib.exceptions import MessageGenerationError
 
@@ -238,7 +239,7 @@ class ExecuteMenuState(State):
 
     def _run_acquirer_exchange(self, context, i, j, test_messages) -> bool:
         """Sends the request of step i and validates the reply against response step j (if any)."""
-        request_tm = test_messages[i]; layouts = self._layouts_for(context, request_tm)
+        request_tm = test_messages[i]; layouts = self._layouts_for(context, request_tm, test_messages[j] if j is not None else None)
         request_msg = MessageGenerator.generate_request(context, request_tm)
         self.step_statuses[i] = "Sent"
         self._draw_execution_screen(context, 'running')
@@ -264,7 +265,7 @@ class ExecuteMenuState(State):
 
     def _run_issuer_exchange(self, context, i, j, test_messages) -> bool:
         """Waits for the request of step i, validates it and answers with response step j (or an echo if there is none)."""
-        request_tm = test_messages[i]; layouts = self._layouts_for(context, request_tm)
+        request_tm = test_messages[i]; layouts = self._layouts_for(context, request_tm, test_messages[j] if j is not None else None)
         self.step_statuses[i] = "Waiting"
         self._draw_execution_screen(context, 'running')
         request_bytes = self._wait_for_request(context, i)
@@ -315,14 +316,16 @@ class ExecuteMenuState(State):
             elif choice == '>' and self.execution_page < total_pages - 1: self.execution_page += 1; self.error = ""
             elif choice: self.error = "Invalid command."
 
-    def _layouts_for(self, context, test_message) -> dict:
-        """Subfield layouts of the test message's template, used to show subfields in the log."""
-        template = next((t for t in context.message_template_manager.data if t.name == test_message.template_name), None)
-        if not template: return {}
-        try:
-            return subfields.layouts_for_template(template, context.subfield_layout_manager.data)
-        except MessageGenerationError:
-            return {}
+    def _layouts_for(self, context, *test_messages) -> dict:
+        """Subfield layouts chosen in the exchange's test messages, used to show subfields in the log."""
+        layouts = {}
+        for test_message in filter(None, test_messages):
+            template = next((t for t in context.message_template_manager.data if t.name == test_message.template_name), None)
+            try:
+                layouts.update(subfields.layouts_for_test_message(test_message, get_definitions(template.message_format if template else "ISO")))
+            except MessageGenerationError:
+                pass
+        return layouts
 
     def _poll_for_stop_command(self) -> bool:
         if msvcrt:

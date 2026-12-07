@@ -6,7 +6,7 @@ from .ui import ui
 from core.models import TestMessage
 from core.types import TestCaseValueType
 from lib.log import get_logger, trace_calls
-from lib.iso_definitions import iso_data_element_definitions
+from lib.definitions import get_definitions
 
 logger = get_logger(__name__)
 
@@ -105,7 +105,7 @@ class ConfigureTestMessageMenuState(State):
             tcv = test_message.element_values[de_num]
             value_type = "CARD " if tcv.value_type.name == "FROM_CARD" else tcv.value_type.name
             value_display = tcv.value if tcv.value else "Not Set"
-            de_name = iso_data_element_definitions.get(de_num, ["Unknown"])[0]
+            de_name = get_definitions(template.message_format if template else "ISO").iso_data_element_definitions.get(de_num, ["Unknown"])[0]
             de_name_padded = de_name.ljust(30, " ") if len(de_name) <= 30 else de_name[:27] + "..."
             padding = "  " if de_num < 10 else " " if de_num < 100 else ""
             base_line = f"    {padding}{de_num}. {de_name_padded} - {value_type}"
