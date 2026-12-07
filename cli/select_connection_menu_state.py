@@ -75,7 +75,7 @@ class SelectConnectionMenuState(State):
                         # --- THE FIX: Immediately return to the previous state (ConnectionMenuState) ---
                         return context.back_to_previous_state()
                     elif self.action == 'modify':
-                        context.editing_manager = context.connection_manager; context.editing_item_index = index
+                        context.editing_manager = context.connection_manager; context.editing_item_index = context.connection_manager.data.index(connection)  # index in the whole list, not the sorted one shown
                         context.active_work_in_progress = copy.deepcopy(connection)
                         return context.get_state('CreateClientConnectionMenuState')
                     elif self.action == 'delete':

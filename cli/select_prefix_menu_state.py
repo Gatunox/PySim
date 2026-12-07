@@ -84,7 +84,7 @@ class SelectPrefixMenuState(State):
                     # --- THE FIX: Implement the 'modify' action ---
                     if self.action == 'modify':
                         context.editing_manager = context.prefix_manager
-                        context.editing_item_index = index
+                        context.editing_item_index = context.prefix_manager.data.index(prefix_to_action)  # index in the whole list, not the sorted one shown
                         context.active_work_in_progress = copy.deepcopy(prefix_to_action)
                         return context.get_state('CreatePrefixMenuState')
                     elif self.action == 'delete':
