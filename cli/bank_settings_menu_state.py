@@ -2,7 +2,7 @@
 
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_body
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -28,7 +28,7 @@ class BankSettingsMenuState(State):
         padding = content_area_height - len(full_body)
         if padding > 0: full_body.extend([""] * padding)
         full_body = full_body[:content_area_height]
-        print("\n".join(paint_actions(full_body)))
+        print("\n".join(paint_body(full_body)))
         print(f"\nError: {self.error}" if self.error else "\n")
         print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands))

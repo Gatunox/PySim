@@ -5,7 +5,7 @@ import copy
 import math
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title
 from core.models import Card, CardType, CardEMVData
 from lib.emv_definitions import CARD_BRANDS
 from lib.validators import (
@@ -55,7 +55,7 @@ class CreateCardState(State):
         padding = main_content_height - len(main_content)
         if padding > 0: main_content.extend([""] * padding)
         full_body = main_content[:main_content_height] + [second_to_last_line, last_line]
-        print("\n".join(paint_actions(full_body))); print("-" * ui.columns)
+        print("\n".join(paint_body(full_body))); print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands)); footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
         print(paint_footer(footer_line)); return input(f"{prompt}").strip()
 

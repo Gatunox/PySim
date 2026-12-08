@@ -15,7 +15,7 @@ from lib.validators import (
 )
 from lib.log import get_logger, trace_calls
 from lib import subfields
-from lib.colors import paint, pad, paint_connection, paint_footer, paint_actions, paint_title
+from lib.colors import paint, pad, paint_connection, paint_footer, paint_body, paint_title
 from lib.tags import edit_tags, all_tags, fit_tag_lines
 from lib.exceptions import MessageGenerationError
 
@@ -78,7 +78,7 @@ class CreateTestMessageState(State):
         if padding > 0:
             main_content.extend([""] * padding)
         full_body = main_content[:main_content_height] + [second_to_last_line, last_line]
-        print("\n".join(paint_actions(full_body)))
+        print("\n".join(paint_body(full_body)))
         print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands))
         footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info

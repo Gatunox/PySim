@@ -6,7 +6,7 @@ import copy
 from core.models import ConnectionValue
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -37,7 +37,7 @@ class CreateConnectionMenuState(State): # Renamed class
         padding = main_h - len(main_c)
         if padding > 0: main_c.extend([""] * padding)
         full_body = main_c[:main_h] + [s_last, last]
-        print("\n".join(paint_actions(full_body))); print("-" * ui.columns)
+        print("\n".join(paint_body(full_body))); print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands)); footer = command_str.ljust(ui.columns - len(page_info)) + page_info
         print(paint_footer(footer)); return input(f"{prompt}").strip()
 

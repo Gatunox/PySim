@@ -2,7 +2,7 @@ import unittest
 from unittest import mock
 
 from lib import colors
-from lib.colors import ANSI, pad, paint_actions, paint_arrow, paint_connection, paint_footer, paint_status, paint_title, visible_len
+from lib.colors import ANSI, pad, paint_body, paint_arrow, paint_connection, paint_footer, paint_status, paint_title, visible_len
 from lib.tags import fit_tag_lines, wrap_with_tags
 
 TAGS = ["CASHBACK", "COMPRA", "CONTACTLESS", "CUOTAS SIN INTERES", "EMV", "INTERNACIONAL", "NO PRESENCIAL"]
@@ -45,24 +45,26 @@ class TestScreenColors(unittest.TestCase):
         self.assertEqual(paint_connection("Disconnected"), "\x1b[31mDisconnected\x1b[0m")
         self.assertEqual(paint_connection("[Errno 61] Connection refused"), "\x1b[31m[Errno 61] Connection refused\x1b[0m")
 
-    def test_footer_commands(self, _):
-        self.assertEqual(paint_footer("[R]un Sequence | [P]rev Page  [N]ext Page | [B]ack (Cancel)     Preparation"),
-                         "\x1b[36m[R]un Sequence\x1b[0m | \x1b[36m[P]rev Page\x1b[0m  \x1b[36m[N]ext Page\x1b[0m"
-                         " | \x1b[36m[B]ack (Cancel)\x1b[0m     Preparation")
-        self.assertEqual(paint_footer("< > | Done | Back (Cancel)     Configure Steps"), "< > | Done | Back (Cancel)     Configure Steps")
-
-    def test_title(self, _):
-        self.assertEqual(paint_title("Main Menu:"), "\x1b[1;93mMain Menu:\x1b[0m")
-
     def test_arrows(self, _):
         self.assertEqual(paint_arrow("  #1. → buy (0200)"), "  #1. \x1b[35m→\x1b[0m buy (0200)")
         self.assertEqual(paint_arrow("  #2. ← * Any response"), "  #2. \x1b[96m←\x1b[0m * Any response")
         self.assertEqual(paint_arrow("  #3.   missing (not found)"), "  #3.   missing (not found)")
 
-    def test_actions_line_only(self, _):
-        lines = paint_actions(["  1. /not an action", "Actions: /new /modify;  Run: R [times]"])
-        self.assertEqual(lines[0], "  1. /not an action")
-        self.assertEqual(lines[1], "Actions: \x1b[36m/new\x1b[0m \x1b[36m/modify\x1b[0m;  Run: R [times]")
+    def test_footer_commands(self, _):
+        self.assertEqual(paint_footer("[R]un Sequence | [P]rev Page  [N]ext Page | [B]ack (Cancel)     Preparation"),
+                         "\x1b[33m[R]un Sequence\x1b[0m | \x1b[33m[P]rev Page\x1b[0m  \x1b[33m[N]ext Page\x1b[0m"
+                         " | \x1b[33m[B]ack (Cancel)\x1b[0m     Preparation")
+        self.assertEqual(paint_footer("< > | Done | Back (Cancel)     Configure Steps"), "< > | Done | Back (Cancel)     Configure Steps")
+
+    def test_title(self, _):
+        self.assertEqual(paint_title("Main Menu:"), "\x1b[1;36mMain Menu:\x1b[0m")
+
+    def test_option_numbers_and_actions(self, _):
+        lines = paint_body(["  1. Banks", "    12. any [EMV]", "  #1. → buy (0200)", "  Steps of a.b.c:", "Actions: /new /modify;  Run: R"])
+        self.assertEqual(lines[0], "  \x1b[33m1.\x1b[0m Banks")
+        self.assertEqual(lines[1], "    \x1b[33m12.\x1b[0m any [EMV]")
+        self.assertEqual(lines[2:4], ["  #1. → buy (0200)", "  Steps of a.b.c:"])
+        self.assertEqual(lines[4], "Actions: \x1b[33m/new\x1b[0m \x1b[33m/modify\x1b[0m;  Run: R")
 
 
 class TestNoColor(unittest.TestCase):

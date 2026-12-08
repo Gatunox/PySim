@@ -9,7 +9,7 @@ import re
 import sys
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "title": "1;93"}
+CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "title": "1;36"}
 STATUS_COLORS = {"Pass": "green", "Warning": "yellow", "Fail": "red"}
 
 
@@ -43,18 +43,20 @@ def paint_connection(status: str) -> str:
 
 
 def paint_title(title: str) -> str:
-    """A screen title, in bold light yellow."""
+    """A screen title, in bold cyan."""
     return paint(title, "title")
 
 
 def paint_footer(line: str) -> str:
-    """The commands of a footer that have a key: [R]un Sequence, [B]ack (Cancel)... up to the next ' | ' or wide gap."""
-    return re.sub(r"\[[A-Za-z]\].*?(?=\s\|\s|\s{2,}|$)", lambda m: paint(m.group(0), "cyan"), line)
+    """In yellow, the commands of a footer that have a key: [R]un Sequence, [B]ack (Cancel)... up to the next ' | ' or wide gap."""
+    return re.sub(r"\[[A-Za-z]\].*?(?=\s\|\s|\s{2,}|$)", lambda m: paint(m.group(0), "yellow"), line)
 
 
-def paint_actions(lines: list[str]) -> list[str]:
-    """The commands of an 'Actions:' hint line: /new /modify..."""
-    return [re.sub(r"(?<!\S)/[A-Za-z][\w-]*", lambda m: paint(m.group(0), "cyan"), line) if line.startswith("Actions:") else line
+def paint_body(lines: list[str]) -> list[str]:
+    """The options of a screen's lines, in yellow: the number of each option ('  1. Banks') and the commands
+    of an 'Actions:' hint line (/new /modify...)."""
+    return [re.sub(r"(?<!\S)/[A-Za-z][\w-]*", lambda m: paint(m.group(0), "yellow"), line) if line.startswith("Actions:")
+            else re.sub(r"^(\s*)(\d+\.)(?=\s)", lambda m: m.group(1) + paint(m.group(2), "yellow"), line)
             for line in lines]
 
 

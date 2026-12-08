@@ -4,7 +4,7 @@ import logging
 import math
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title
 from core.models import ZPKValue, Keys
 from lib.validators import is_valid_zpk_length, is_hexadecimal
 from lib.crypto import calculate_kcv
@@ -62,7 +62,7 @@ class CreateKeyMenuState(State):
         full_body.append(second_to_last_line)
         full_body.append(last_line)
         
-        print("\n".join(paint_actions(full_body)))
+        print("\n".join(paint_body(full_body)))
         
         print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands))
