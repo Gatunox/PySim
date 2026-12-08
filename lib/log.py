@@ -2,9 +2,10 @@
 
 import logging
 import functools
-import inspect
 import os
+import sys
 import json
+import re
 
 from lib.paths import CONFIG_FILE, LOG_FILE
 
@@ -24,8 +25,10 @@ try:
     with open(CONFIG_FILE, "r") as f:
         config = json.load(f)
     saved_level = config.get("log_level", logging.INFO)
+    mask_card_data = bool(config.get("mask_card_data", False))
 except (FileNotFoundError, json.JSONDecodeError, KeyError):
     saved_level = logging.INFO
+    mask_card_data = False
 
 # --- Configure logging with saved or default level ---
 logging.basicConfig(
@@ -33,6 +36,12 @@ logging.basicConfig(
     level=saved_level,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
+
+def set_mask_card_data(on: bool):
+    """Masks (or shows) the PAN, tracks and PIN block in the logs from now on."""
+    global mask_card_data
+    mask_card_data = on
+
 
 def get_logger(name):
     """Gets a logger instance."""
@@ -45,23 +54,33 @@ def trace_calls(func):
     """
     @functools.wraps(func)
     def wrapper_trace_calls(self, *args, **kwargs):
-        try:
-            # Inspect the call stack to find the caller's location
-            caller_frame = inspect.stack()[1]
-            caller_filename = os.path.basename(caller_frame.filename)
-            caller_lineno = caller_frame.lineno
-            location_info = f"{caller_filename}:{caller_lineno}"
-        except IndexError:
-            location_info = "Unknown"
-        
         logger = get_logger(self.__class__.__module__)
-        
-        # Construct the full message and use logger.log()
-        log_message = f"{func.__name__} - Called from - {location_info}"
-        logger.log(TRACE_LEVEL_NUM, log_message)
-        
-        # Execute the original function
-        result = func(self, *args, **kwargs)
-        
-        return result
+        if logger.isEnabledFor(TRACE_LEVEL_NUM):  # finding the caller costs time, so only when TRACE is on
+            caller = sys._getframe(1)
+            location_info = f"{os.path.basename(caller.f_code.co_filename)}:{caller.f_lineno}"
+            logger.log(TRACE_LEVEL_NUM, f"{func.__name__} - Called from - {location_info}")
+        return func(self, *args, **kwargs)
     return wrapper_trace_calls
+
+
+def mask_pan(pan: str) -> str:
+    """The first 6 and last 4 digits of a PAN, the rest as '*'; a PAN of 10 digits or fewer is all '*'."""
+    return pan[:6] + "*" * (len(pan) - 10) + pan[-4:] if len(pan) > 10 else "*" * len(pan)
+
+
+def mask_track(track: str) -> str:
+    """A track 1 or 2 with its PAN masked; everything after the separator (expiry, name, service code...) as '*'."""
+    match = re.match(r"(\D*)(\d+)(.*)", track, re.S)
+    if not match:
+        return "*" * len(track)
+    lead, pan, rest = match.groups()
+    return lead + mask_pan(pan) + (rest[:1] + "*" * (len(rest) - 1) if rest else "")
+
+
+MASKERS = {2: mask_pan, 35: mask_track, 45: mask_track, 52: lambda value: "*" * len(value)}
+
+
+def loggable(de: int, value: str) -> str:
+    """`value` of DE-`de` as the logs show it: masked for the PAN, tracks and PIN block while masking is on."""
+    masker = MASKERS.get(de) if mask_card_data else None
+    return masker(value) if masker and value else value

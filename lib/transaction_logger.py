@@ -7,6 +7,7 @@ from .iso_message import ISOMessage
 from .exceptions import MessageGenerationError
 from . import subfields
 from .paths import LOGS_DIR
+from . import log
 
 # This dictionary will cache logger instances to avoid re-creating handlers.
 _loggers = {}
@@ -111,16 +112,18 @@ def _format_transaction_body(request: ISOMessage, response: ISOMessage | None, s
         # This logic correctly determines the value for the right side
         right_value = ""
         if response:
-            right_value = res_elem.value if res_elem else "Not Present"
+            right_value = log.loggable(key, res_elem.value) if res_elem else "Not Present"
 
         add_row(
-            left_label, req_elem.value if req_elem else "Not Present",
+            left_label, log.loggable(key, req_elem.value) if req_elem else "Not Present",
             "=" if req_elem and res_elem and req_elem.value == res_elem.value else "|",
             right_label, right_value
         )
 
         # --- Subfields (only for DEs with a subfield layout in the template) ---
         layout = (subfield_layouts or {}).get(key)
+        if log.loggable(key, "x") != "x":  # a masked DE shows no subfields
+            layout = None
         req_sub = _decode_subfields(layout, req_elem)
         res_sub = _decode_subfields(layout, res_elem)
         for sf_id in list(req_sub) + [k for k in res_sub if k not in req_sub]:

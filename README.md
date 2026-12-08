@@ -231,7 +231,8 @@ Give a sequence's name, a group or a `group.subgroup` to run all its sequences, 
 - the screen size (rows and columns);
 - the next STAN (it starts over at 000001 each day);
 - the default timeout, the one Execute uses unless a run sets another (kept in `data/config.json`);
-- the log level (`trace`, `debug`, `info`, `warning`, `error`, `critical`; `info` until you set one).
+- the log level (`trace`, `debug`, `info`, `warning`, `error`, `critical`; `info` until you set one);
+- whether the logs mask card data (off until you turn it on). When on, the logs under `logs/` show the PAN as `456612******0001`, the tracks (DE-35, DE-45) with that PAN and the rest as `*`, and the PIN block (DE-52) as `*`; `pysim.log` leaves out the message in hex. The screens still show the values.
 
 It also shows where to report bugs and the app version (the checkout's last commit).
 
@@ -272,7 +273,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
 | 1. Execute Tests | Pick a sequence, see its steps, choose the timeout, then run it with `R`, or `R <n>` to repeat it up to 10 times; `/all` runs a whole group, sub-group or tag search |
 | 2. Configure Messages/Tests | Banks, prefixes (BINs), keys (ZPKs), cards, message templates, test messages and test sequences |
 | 3. Connections | Connect as a client to a host, or listen as a server; add your own hosts under Configure |
-| 4. Settings | Screen size (16–50 rows, 80–200 columns), STAN, timeout, log level |
+| 4. Settings | Screen size (16–50 rows, 80–200 columns), STAN, timeout, log level, card data masking |
 
 Sequences are named `group.subgroup.name`, and Execute browses them by group and subgroup.
 

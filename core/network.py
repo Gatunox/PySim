@@ -9,10 +9,16 @@ import logging
 import struct
 import time
 from .models import ConnectionValue
+from lib import log
 from lib.log import trace_calls
 from lib.iso_message import ISOMessage
 
 logger = logging.getLogger(__name__)
+
+
+def raw_hex(data: bytes) -> str:
+    """`data` in hex for the log; hidden while card data is masked, since it holds the PAN and tracks."""
+    return f"hidden, {len(data)} bytes (card data is masked)" if log.mask_card_data else data.hex().upper()
 
 class IsoSimulator(threading.Thread):
     @trace_calls
@@ -153,7 +159,7 @@ class IsoSimulator(threading.Thread):
                     message_to_send = self.send_queue.popleft()
                     logger.info(f"Sending {len(message_to_send)} bytes to {self.peer_name}")
                     active_socket.sendall(message_to_send)
-                    logger.debug(f"Sent message body (hex): {message_to_send[self.header_size:].hex().upper()}")
+                    logger.debug(f"Sent message body (hex): {raw_hex(message_to_send[self.header_size:])}")
 
                 if exceptional:
                     logger.error(f"Exceptional condition on socket with {self.peer_name}.")
@@ -211,7 +217,7 @@ class IsoSimulator(threading.Thread):
         logger.info(f"Header Format Used: '{self.struct_format}' (Endian: {self.connection.header_endianness}, Type: {self.connection.header_format})")
         logger.info(f"Calculated Message Length: {msg_len} bytes")
         logger.info(f"Packed Header (Hex): {header.hex().upper()}")
-        logger.info(f"Full Raw Message (Hex): {full_message.hex().upper()}")
+        logger.info(f"Full Raw Message (Hex): {raw_hex(full_message)}")
         logger.info("-----------------------------------------")
         
         self.send_queue.append(full_message)

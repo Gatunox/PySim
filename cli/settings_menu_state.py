@@ -3,6 +3,7 @@
 from .State import State, draw_screen
 from .ui import ui, MIN_ROWS, MAX_ROWS, MIN_COLUMNS, MAX_COLUMNS
 from lib.colors import paint_title
+from lib import log
 from lib.log import get_logger, trace_calls
 import json
 import logging
@@ -42,8 +43,9 @@ class SettingsMenuState(State):
             "  3. View/Edit Next STAN",
             "  4. Set Default Timeout",
             "  5. Set Log Level",
-            "  6. Report Bug/Enhancement",
-            "  7. Show App Version"
+            _mask_line(),
+            "  7. Report Bug/Enhancement",
+            "  8. Show App Version"
         ]
         commands = ["[B]ack"]
         self.context = context
@@ -64,8 +66,10 @@ class SettingsMenuState(State):
             elif choice == "5":
                 self._set_log_level(context)
             elif choice == "6":
-                self._report_bug_enhancement()
+                self._toggle_mask_card_data()
             elif choice == "7":
+                self._report_bug_enhancement()
+            elif choice == "8":
                 self._show_app_version()
             elif choice == "b":
                 return context.back_to_previous_state()
@@ -145,11 +149,32 @@ class SettingsMenuState(State):
         else:
             self.error = "Invalid log level."
 
+    def _toggle_mask_card_data(self):
+        log.set_mask_card_data(not log.mask_card_data)
+        self.body_content[self.body_content.index(_mask_line(not log.mask_card_data))] = _mask_line()
+        state = "masked" if log.mask_card_data else "shown"
+        try:
+            try:
+                with open(CONFIG_FILE, "r") as f:
+                    config = json.load(f)
+            except (FileNotFoundError, json.JSONDecodeError):
+                config = {}
+            config["mask_card_data"] = log.mask_card_data
+            write_json(CONFIG_FILE, config)
+            self.error = f"PAN, tracks and PIN block are {state} in the logs."
+        except IOError:
+            self.error = f"PAN, tracks and PIN block are {state} in the logs, but failed to save to config."
+
     def _report_bug_enhancement(self):
         self.error = f"Report bugs and ideas at {ISSUES_URL}"
 
     def _show_app_version(self):
         self.error = f"App Version: {app_version()}"
+
+
+def _mask_line(on=None) -> str:
+    on = log.mask_card_data if on is None else on
+    return f"  6. Mask Card Data in Logs (now {'On' if on else 'Off'})"
 
 
 def app_version() -> str:
