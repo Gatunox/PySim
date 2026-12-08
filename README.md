@@ -203,13 +203,26 @@ Steps are numbered `#1`, `#2`… `R` runs it, and `R <n>` runs it `n` times (up 
 - **Fail:** a different MTI or value.
 - **Failed: Timeout:** no answer before the timeout.
 
-While a step waits, only its own message is taken. As acquirer, that is a response that carries the request's STAN (DE-11). As issuer, it is a request, not a network management one (08xx) unless the step is one. Any other message, such as an echo test from the host or a late reply, is set aside: the wait line counts it, and `pysim.log` names it.
+While a step waits, only its own message is taken. As acquirer, that is a response that carries the request's STAN (DE-11). As issuer, it is a request, not a network management one (08xx) unless the step is one. Any other message, such as a late reply, is set aside: the wait line counts it, and `pysim.log` names it.
+
+**Echo requests.** An 0800 from the host that no step waits for is answered with an 0810: its own fields, with DE-39 `00`. During a run it is answered in the format of the sequence running, and the wait line counts it. Between runs it is answered in the format of the last sequence run on that connection. Before the first run there is no format yet, so it waits and is answered when the run starts. `pysim.log` notes each answer.
 
 When the run ends, `V <step>` (for example `V 2`) shows the message of that step: its MTI and DEs, with subfields broken out. On a validated step, a DE whose value differs is red, with the expected value under it, and a missing or extra DE is yellow. With `R <n>`, a run number picks the run first.
 
 To run several sequences in a row, enter `/all` in a list: on the sub-groups of a group it runs every sequence of the group, on the sequences of a sub-group every sequence of the sub-group, and on the sequences found by `/tags` every one found. The preparation screen lists them with their roles; set the timeout and press `R`. Each sequence runs once with its own role, in name order. `S` stops the batch, and the sequences after it are left *Not run*. When the batch ends, a summary shows each sequence's result: Pass, Warning, Fail, or the step that failed (`Failed: Timeout`). Enter a sequence's number to open its results, where `V <step>` also works.
 
 The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows the request and the response side by side, with subfields broken out.
+
+### Running without screens
+
+`pysim.py run` runs sequences from a script or a CI job, without screens, and prints one line per sequence:
+
+```bash
+python3 pysim.py run develop.initial_test --connection Localhost --timeout 10
+python3 pysim.py run --tags EMV,COMPRA --connection Localhost
+```
+
+Give a sequence's name, a group or a `group.subgroup` to run all its sequences, or `--tags` for every sequence that has all of them. `--timeout` is the seconds to wait for each message; without it, the one in Settings applies. A server connection waits that long for its client. A failed sequence also lists the steps that failed. The exit code is `0` when every sequence passed (a Warning passes), `1` when one failed or was not run, and `2` when the arguments are wrong, nothing matches or there is no connection.
 
 ### Settings
 

@@ -59,3 +59,34 @@ class TestMessageLoop(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEcho(unittest.TestCase):
+    def echo_request(self):
+        from lib.formats import ISO
+        from lib.iso_elements import ISOElementFactory
+        from lib.iso_message import ISOMessage
+        message = ISOMessage("0800")
+        for de, value in ((7, "1208153000"), (11, "000123"), (70, "301")):
+            message.add_data_element(ISOElementFactory().get_element(de, value))
+        return ISO, ISO.pack(message)
+
+    def test_between_runs_an_0800_is_answered_in_the_last_runs_format(self):
+        sim = simulator()
+        iso, data = self.echo_request()
+        self.assertFalse(sim._took_echo(data))  # before the first run, Execute gets it
+        sim.echo_format = iso
+        sim.run_active = True
+        self.assertFalse(sim._took_echo(data))  # during a run too
+        sim.run_active = False
+        self.assertTrue(sim._took_echo(data))
+        reply = iso.unpack(sim.send_queue.popleft()[sim.header_size:])
+        self.assertEqual(reply.mti, "0810")
+        self.assertEqual({n: reply.elements[n].value for n in (11, 39, 70)}, {11: "000123", 39: "00", 70: "301"})
+        self.assertNotIn(38, reply.elements)
+
+    def test_other_messages_are_not_taken(self):
+        sim = simulator()
+        iso, _ = self.echo_request()
+        sim.echo_format = iso
+        self.assertFalse(sim._took_echo(b"garbage"))

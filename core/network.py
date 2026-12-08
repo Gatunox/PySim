@@ -10,6 +10,7 @@ import struct
 import time
 from .models import ConnectionValue
 from lib.log import trace_calls
+from lib.iso_message import ISOMessage
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,8 @@ class IsoSimulator(threading.Thread):
         self.client_sock = None  # Will hold the connection from an accepted client in server mode
         self.running = False
         self.peer_name = ""
+        self.run_active = False  # while Execute runs a sequence, it reads every message itself
+        self.echo_format = None  # the wire format of the last run: echo requests (0800) that come between runs get it
 
         self.header_prefix = '<' if self.connection.header_endianness == 'little' else '>'
         self.header_type = 'H' if self.connection.header_format == '2H' else 'I'
@@ -144,7 +147,7 @@ class IsoSimulator(threading.Thread):
                         break
                     if chunk:
                         buffer.extend(chunk)
-                        self.recv_queue.extend(self.take_messages(buffer))
+                        self.recv_queue.extend(m for m in self.take_messages(buffer) if not self._took_echo(m))
 
                 if writable:
                     message_to_send = self.send_queue.popleft()
@@ -161,6 +164,28 @@ class IsoSimulator(threading.Thread):
                 logger.error(f"Error in message loop with {self.peer_name}: {e}", exc_info=False)
                 self.event_queue.put((lost_event, str(e)))
                 break
+
+    def answer_echo(self, request: ISOMessage, message_format) -> None:
+        """Answers an 0800 with an 0810: the request's fields, DE-39 '00'; `message_format` becomes the one for later echoes."""
+        response = ISOMessage.create_echo_response(request, "00")
+        response.elements.pop(38, None)  # no authorization code in a network management response
+        self.queue_message_for_sending(message_format.pack(response))
+        self.echo_format = message_format
+        fields = ", ".join(f"DE-{n} {request.elements[n].value}" for n in (11, 70) if n in request.elements)
+        logger.info(f"Answered an 0800 ({fields or 'no DE-11'}) with an 0810, in {message_format.name}.")
+
+    def _took_echo(self, data: bytes) -> bool:
+        """Between runs, answers an 0800 in the last run's format; during a run, or before the first, Execute gets it."""
+        if self.run_active or self.echo_format is None:
+            return False
+        try:
+            message = self.echo_format.unpack(data)
+        except Exception:
+            return False
+        if message.mti != "0800":
+            return False
+        self.answer_echo(message, self.echo_format)
+        return True
 
     @trace_calls
     def _cleanup(self):

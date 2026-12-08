@@ -37,6 +37,7 @@ class ExecuteMenuState(State):
     def __init__(self):
         self._reset_state()
         self.resume = False  # set before opening Connect, to come back to the same sequence
+        self.headless = False  # set by `pysim.py run`: no screen is drawn and no key is read
 
     @trace_calls
     def __eq__(self, other): return isinstance(other, ExecuteMenuState)
@@ -51,6 +52,8 @@ class ExecuteMenuState(State):
         self.is_cancelled = False; self.step_list_page = 0
         self.execution_page = 0; self.active_wait_index = None; self.wait_start_time = None; self.wait_timeout = None
         self.execution_role = 'acquirer'; self.ignored = 0  # messages set aside while waiting for the current step
+        self.echoes = 0  # echo requests (0800) answered during the run
+        self.last_format = None  # the wire format of the last message built or read
         self.config_mode = None
         self._current_step = 0
         self.repetitions = 1; self.current_run = 0; self.run_statuses = []
@@ -341,13 +344,19 @@ class ExecuteMenuState(State):
         self._show_results(context)
 
     def _run_repetitions(self, context):
-        self.run_statuses = []; self.run_messages = []
-        for run in range(self.repetitions):
-            self.current_run = run; self.execution_page = 0
-            self.step_statuses = {i: "Pending" for i in range(len(self.active_sequence.steps))}
-            self.step_messages = {}
-            self.run_statuses.append(self.step_statuses); self.run_messages.append(self.step_messages)
-            if not self._execute_sequence(context): break  # a failed or stopped run ends the repetitions
+        self.run_statuses = []; self.run_messages = []; self.echoes = 0
+        if context.simulator: context.simulator.run_active = True  # Execute reads every message, echoes included
+        try:
+            for run in range(self.repetitions):
+                self.current_run = run; self.execution_page = 0
+                self.step_statuses = {i: "Pending" for i in range(len(self.active_sequence.steps))}
+                self.step_messages = {}
+                self.run_statuses.append(self.step_statuses); self.run_messages.append(self.step_messages)
+                if not self._execute_sequence(context): break  # a failed or stopped run ends the repetitions
+        finally:
+            if context.simulator:
+                context.simulator.run_active = False
+                if self.last_format: context.simulator.echo_format = self.last_format  # echoes between runs get it
 
     def _execute_sequence(self, context) -> bool:
         """Runs the sequence as request/response exchanges: a request step followed by a response step is one exchange.
@@ -400,9 +409,9 @@ class ExecuteMenuState(State):
             context.send_message(request_bytes)
             log_transaction(self.active_sequence.name, request_msg, None, "Sent", self.execution_role, "", layouts)
             return True
-        self._discard_received(context)  # replies to earlier requests must not pair with this one
         response_format = self._format_for(context, test_messages[j] if test_messages[j] is not None else request_tm)
-        received_bytes = self._send_and_wait(context, i, request_bytes, lambda m: self._accepts(response_format, m, lambda msg: is_reply(request_msg, msg)))
+        self._discard_received(context, response_format)  # replies to earlier requests must not pair with this one
+        received_bytes = self._send_and_wait(context, i, request_bytes, lambda m: self._accepts(context, response_format, m, lambda msg: is_reply(request_msg, msg)))
         if self.is_cancelled:
             self.step_statuses[i] = "Cancelled"; return False
         if received_bytes is None:
@@ -431,7 +440,7 @@ class ExecuteMenuState(State):
         self.step_statuses[i] = "Waiting"
         self._draw_execution_screen(context, 'running')
         request_format = self._format_for(context, request_tm); request_mti = self._mti_for(context, request_tm)
-        request_bytes = self._wait_for_request(context, i, lambda m: self._accepts(request_format, m, lambda msg: is_awaited_request(request_mti, msg)))
+        request_bytes = self._wait_for_request(context, i, lambda m: self._accepts(context, request_format, m, lambda msg: is_awaited_request(request_mti, msg)))
         if self.is_cancelled:
             self.step_statuses[i] = "Cancelled"; return False
         if request_bytes is None:
@@ -458,14 +467,15 @@ class ExecuteMenuState(State):
         log_transaction(self.active_sequence.name, request_msg, response_msg, status, self.execution_role, detail, layouts)
         return True
 
-    def _accepts(self, message_format, data: bytes, test) -> bool:
-        """Whether a received message is the one the step waits for; others are logged and set aside.
-        One that cannot be read is taken, so the step shows why."""
+    def _accepts(self, context, message_format, data: bytes, test) -> bool:
+        """Whether a received message is the one the step waits for; an 0800 it does not wait for is answered,
+        others are logged and set aside. One that cannot be read is taken, so the step shows why."""
         try:
             message = message_format.unpack(data)
         except Exception:
             return True
         if test(message): return True
+        if self._answered_echo(context, message, message_format): return False
         stan = message.elements.get(11)
         logger.warning(f"Ignored a {message.mti} (DE-11 {stan.value if stan else 'none'}) while waiting for step {self.active_wait_index + 1}.")
         self.ignored += 1
@@ -474,14 +484,25 @@ class ExecuteMenuState(State):
     def _ignored_note(self) -> str:
         return f" ({self.ignored} other message{'s' if self.ignored > 1 else ''} ignored; see pysim.log)" if self.ignored else ""
 
-    def _discard_received(self, context):
+    def _answered_echo(self, context, message, message_format) -> bool:
+        if message.mti != "0800" or not context.simulator: return False
+        context.simulator.answer_echo(message, message_format); self.echoes += 1
+        return True
+
+    def _discard_received(self, context, message_format):
+        """Drops what came in before a request is sent, answering the echo requests (0800) among it."""
         if context.simulator:
-            while context.simulator.get_received_message() is not None: pass
+            while (data := context.simulator.get_received_message()) is not None:
+                try:
+                    self._answered_echo(context, message_format.unpack(data), message_format)
+                except Exception:
+                    pass
 
     def _format_for(self, context, test_message):
         """The wire format of the test message's template (PySim's ASCII ISO when the template is missing)."""
         template = next((t for t in context.message_template_manager.data if t.name == test_message.template_name), None)
-        return get_format(template.message_format if template else "ISO")
+        self.last_format = get_format(template.message_format if template else "ISO")
+        return self.last_format
 
     def _mti_for(self, context, test_message) -> str | None:
         if test_message is None: return None
@@ -545,6 +566,7 @@ class ExecuteMenuState(State):
         return layouts
 
     def _poll_for_stop_command(self) -> bool:
+        if self.headless: return False
         if msvcrt:
             if msvcrt.kbhit():
                 input_char = msvcrt.getch().decode('utf-8').lower()
@@ -597,6 +619,7 @@ class ExecuteMenuState(State):
 
     @trace_calls
     def _draw_execution_screen(self, context, execution_status, action_hint=None, block_for_input=False):
+        if self.headless: return None
         steps = self.active_sequence.steps; total_pages = math.ceil(len(steps) / ui.page_size(EXECUTION_STEPS_PER_PAGE)) or 1
         page_text = f"Page {self.execution_page + 1}/{total_pages}"; final_action_hint = action_hint
         pagination_controls, commands, prompt = "", [], ""
@@ -640,6 +663,7 @@ class ExecuteMenuState(State):
                     if (remaining := self.wait_timeout - (time.time() - self.wait_start_time)) >= 0:
                         remaining_time_str = f" {math.ceil(remaining)}s"
                 ignored_text = f", {self.ignored} other message{'s' if self.ignored > 1 else ''} ignored" if self.ignored else ""
+                ignored_text += f", {self.echoes} echo{'es' if self.echoes > 1 else ''} answered" if self.echoes else ""
                 body.append(f"   └─({paint(wait_text + remaining_time_str + ignored_text, 'cyan')})")
                 
         return self._render_screen(context, None, body, commands, "Execution", prompt, action_hint=final_action_hint, block_for_input=block_for_input)
