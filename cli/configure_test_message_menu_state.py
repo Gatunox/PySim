@@ -18,6 +18,7 @@ class ConfigureTestMessageMenuState(State):
     @trace_calls
     def __init__(self):
         self._reset_state()
+        self.select_mode = False  # set by a sequence's /add: a number picks the message and goes back with it
         self.tag_filter = []  # only messages with all these tags are listed; kept while you edit them
 
     def _reset_state(self):
@@ -212,10 +213,12 @@ class ConfigureTestMessageMenuState(State):
         context.add_breadcrumbs_menu("Test Messages")
         context.add_previous_state(self)
         self._reset_state()
+        selecting, self.select_mode = self.select_mode, False
         while True:
             self.error = ""
             test_messages = sorted((t for t in context.test_message_manager.data if set(self.tag_filter) <= set(t.tags)), key=lambda t: t.name)
-            title = f"Manage Test Messages - Tags: {', '.join(self.tag_filter)}"[:ui.columns] if self.tag_filter else "Manage Test Messages"
+            heading = "Select Test Message" if selecting else "Manage Test Messages"
+            title = f"{heading} - Tags: {', '.join(self.tag_filter)}"[:ui.columns] if self.tag_filter else heading
             pages = self._list_pages(context, test_messages)
             total_pages = len(pages)
             self.test_message_list_page = min(self.test_message_list_page, total_pages - 1)
@@ -233,6 +236,8 @@ class ConfigureTestMessageMenuState(State):
             commands = [" ".join(nav_cmds), "[B]ack"]
             page_info = "Menu"
             prompt = "Enter a number to view, an action, or command: "
+            if selecting:  # only picking: no actions that leave this list
+                action_hint, prompt = "Actions: /tags", "Enter the number of the message to add, an action, or command: "
             choice = self._render_screen(context, title, body_content, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint=action_hint).lower()
             if choice == 'b':
                 return context.back_to_previous_state()
@@ -244,6 +249,8 @@ class ConfigureTestMessageMenuState(State):
                 continue
             if choice.startswith('/'):
                 command = choice[1:]
+                if selecting and command not in ['t', 'tags']:
+                    self.error = f"Unknown command '{choice}'"; continue
                 if command in ['t', 'tags']:
                     self._ask_tag_filter(context)
                     continue
@@ -287,6 +294,9 @@ class ConfigureTestMessageMenuState(State):
             elif choice.isdigit():
                 try:
                     view_index = int(choice) - 1
+                    if 0 <= view_index < len(test_messages) and selecting:
+                        context.returned_data = test_messages[view_index]
+                        return context.back_to_previous_state()
                     if 0 <= view_index < len(test_messages):
                         if self._page_view_test_message(context, test_messages[view_index]) == 'modify':
                             return self._start_modify(context, test_messages[view_index], view_index)

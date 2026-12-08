@@ -74,6 +74,8 @@ class CreateSequenceMenuState(State):
             self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps)}
             self.page = 2  # Start at confirmation for delete
         breadcrumb = "Delete Test Sequence" if self.is_deleting else ("Modify Test Sequence" if self.is_editing else "Create Test Sequence")
+        if self.is_editing:  # the path names the sequence being modified
+            breadcrumb += f" > {self.temp_data['name']}"
         context.add_breadcrumbs_menu(breadcrumb)
         context.add_previous_state(self)
         request_to_exit = False
@@ -184,7 +186,10 @@ class CreateSequenceMenuState(State):
                 context.add_previous_state(self)
                 context.add_breadcrumbs_menu("Select Test Message")
                 next_state = context.get_state('ConfigureTestMessageMenuState')
+                next_state.select_mode = True  # a number picks the message
                 next_state.handle_input(context)
+                if context.path and context.path[-1] == "Select Test Message":  # back on this screen: drop it from the path
+                    context.pop_breadcrumbs_menu()
                 selected_message = context.returned_data
                 context.returned_data = None
                 if selected_message:
