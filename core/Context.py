@@ -18,6 +18,7 @@ from .models import (
 )
 from .network import IsoSimulator
 from lib.jsonfile import write_json
+from lib.references import rename_references
 from cli.State import State
 
 from cli.bank_settings_menu_state import BankSettingsMenuState
@@ -245,22 +246,38 @@ class Context:
             logger.error("Cannot send message: Not connected.")
             self.error_message = "Not connected."
 
-    def _save_item(self, manager: BaseManager, item_to_save: object, key_attr: str):
+    def _save_item(self, manager: BaseManager, item_to_save: object, key_attr: str) -> str:
+        """Saves the item; when it was renamed, what uses it follows the new name. Returns a note of what was updated."""
+        note = ""
         if self.editing_manager and self.editing_item_index is not None:
             original_item = self.editing_manager.data[self.editing_item_index]
-            if getattr(original_item, key_attr) != getattr(item_to_save, key_attr):
-                self.editing_manager.delete_item(getattr(original_item, key_attr), key_attr)
+            old, new = getattr(original_item, key_attr), getattr(item_to_save, key_attr)
+            if old != new:
+                self.editing_manager.delete_item(old, key_attr)
+                note = self._rename_references(manager, old, new)
         manager.add_or_update(item_to_save, key_attr)
         manager.save()
         self.discard_active_work()
+        return note
+
+    def _rename_references(self, manager: BaseManager, old: str, new: str) -> str:
+        """Renames `old` to `new` where test messages name a template or card, or sequences name a test message."""
+        if manager is self.message_template_manager: users, attr, what = self.test_message_manager, "template_name", "test message"
+        elif manager is self.card_manager: users, attr, what = self.test_message_manager, "card_name", "test message"
+        elif manager is self.test_message_manager: users, attr, what = self.test_sequence_manager, "steps", "sequence"
+        else: return ""
+        changed = rename_references(attr, old, new, users.data)
+        if not changed: return ""
+        users.save()
+        return f" {changed} {what}{'' if changed == 1 else 's'} updated."
 
     def save_active_bank(self):
         if self.active_work_in_progress:
             self._save_item(self.bank_manager, self.active_work_in_progress, 'name')
 
-    def save_active_card(self):
+    def save_active_card(self) -> str:
         if self.active_work_in_progress:
-            self._save_item(self.card_manager, self.active_work_in_progress, 'name')
+            return self._save_item(self.card_manager, self.active_work_in_progress, 'name')
 
     def save_active_connection(self):
         if self.active_work_in_progress:
@@ -270,17 +287,17 @@ class Context:
         if self.active_work_in_progress:
             self._save_item(self.prefix_manager, self.active_work_in_progress, 'fiid')
 
-    def save_active_template(self):
+    def save_active_template(self) -> str:
         if self.active_work_in_progress:
-            self._save_item(self.message_template_manager, self.active_work_in_progress, 'name')
+            return self._save_item(self.message_template_manager, self.active_work_in_progress, 'name')
 
     def save_active_sequence(self):
         if self.active_work_in_progress:
             self._save_item(self.test_sequence_manager, self.active_work_in_progress, 'name')
 
-    def save_active_test_message(self):
+    def save_active_test_message(self) -> str:
         if self.active_work_in_progress:
-            self._save_item(self.test_message_manager, self.active_work_in_progress, 'name')
+            return self._save_item(self.test_message_manager, self.active_work_in_progress, 'name')
 
     def delete_active_test_message(self):
         if self.active_work_in_progress:

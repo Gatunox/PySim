@@ -7,6 +7,7 @@ from .ui import ui
 
 from core.models import MessageTemplate
 from lib.log import get_logger, trace_calls
+from lib.references import template_users, used_by_lines
 
 logger = get_logger(__name__)
 
@@ -53,9 +54,10 @@ class ConfigureTemplateMessageMenuState(State):
         """Handles the confirmation and deletion of a template."""
         t = template_to_delete
         context.add_breadcrumbs_menu(f"Delete Template > {t.message_format} - {t.mti} - {t.name}")
-        body = ["  You are about to delete this template."]
+        users = template_users(t.name, context.test_message_manager.data)
+        body = ["  You are about to delete this template.", "", *used_by_lines(users, "test message", ui.rows - 4)]
         confirm_choice = self._render_screen(context, None, body, ["[B]ack (Cancel)"], "Delete Confirmation",
-                                             "Are you sure? (y/n): ", action_hint="WARNING: This action cannot be undone.")
+                                             "Are you sure? (y/n): ", action_hint="WARNING: they will no longer find it. This action cannot be undone." if users else "WARNING: This action cannot be undone.")
         context.pop_breadcrumbs_menu()
         if confirm_choice.lower() == 'y':
             context.message_template_manager.delete(template_to_delete.name)

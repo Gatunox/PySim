@@ -7,6 +7,7 @@ from .State import State, draw_screen
 from .ui import ui
 
 from lib.log import get_logger, trace_calls
+from lib.references import card_users, used_by_lines
 from lib.emv_definitions import CARD_BRANDS
 
 logger = logging.getLogger(__name__)
@@ -108,8 +109,9 @@ class SelectCardMenuState(State):
     @trace_calls
     def _handle_delete(self, context, card):
         title = None
-        body = [f"  You are about to delete the card '{card.name}'.", "  This action cannot be undone."]
-        action_hint = "WARNING: This action cannot be undone."
+        users = card_users(card, context.test_message_manager.data)
+        body = [f"  You are about to delete the card '{card.name}'.", "", *used_by_lines(users, "test message", ui.rows - 4)]
+        action_hint = "WARNING: they will no longer find it. This action cannot be undone." if users else "WARNING: This action cannot be undone."
         commands = ["[B]ack (Cancel)"]
         page_info = "Delete Confirmation"
         prompt = "Type 'delete' to confirm: "

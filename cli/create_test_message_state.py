@@ -17,6 +17,7 @@ from lib.log import get_logger, trace_calls
 from lib import subfields
 from lib.colors import paint
 from lib.tags import edit_tags, all_tags, fit_tag_lines
+from lib.references import test_message_users, used_by_lines
 from lib.exceptions import MessageGenerationError
 
 logger = get_logger(__name__)
@@ -127,8 +128,7 @@ class CreateTestMessageState(State):
                         element_values=self.temp_data["element_values"],
                         tags=self.temp_data["tags"],
                     )
-                    context.save_active_test_message()
-                    context.notice = "Test message saved."
+                    context.notice = "Test message saved." + context.save_active_test_message()
                     request_to_exit = True
                 elif exit_signal == "delete_and_back":
                     context.delete_active_test_message()
@@ -385,7 +385,6 @@ class CreateTestMessageState(State):
                         if value:
                             self.temp_data["element_values"][de_num] = TestCaseValue(value_type=TestCaseValueType.FIXED, value=value)
                             if de_num == 2:
-                                self.temp_data["card_name"] = value
                                 self.temp_data["element_values"][de_num] = TestCaseValue(value_type=TestCaseValueType.FROM_CARD, value=value)
                             return
                         continue
@@ -714,8 +713,9 @@ class CreateTestMessageState(State):
                 f"    Template:       {self.temp_data['template_name']}",
                 f"    Card:           {self.temp_data['card_name'] or 'None'}",
                 *fit_tag_lines("    Tags:           ", self.temp_data['tags'], ui.columns, 3),
-                "    Data Elements:",
             ]
+            users = test_message_users(self.temp_data['name'], context.test_sequence_manager.data) if self.is_deleting else []
+            body += [*used_by_lines(users, "sequence", 4), "    Data Elements:"]
             element_list = sorted(self.temp_data["element_values"].items())
             per_page = max(1, ui.rows - 2 - 2 - len(body))  # the room the title and the lines above leave
             total_pages = max(1, math.ceil(len(element_list) / per_page))
@@ -733,7 +733,8 @@ class CreateTestMessageState(State):
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
             page_info = "Final Confirmation"
             prompt = "Enter command: "
-            choice = self._render_screen(context, title, body, commands_with_nav, page_info, prompt, body_top_right_text=pagination_text).lower()
+            hint = "WARNING: they will no longer find it. This action cannot be undone." if users else None
+            choice = self._render_screen(context, title, body, commands_with_nav, page_info, prompt, body_top_right_text=pagination_text, action_hint=hint).lower()
             self.error = ""
             if self.is_deleting:
                 if choice in ["y", "yes"]:

@@ -139,8 +139,7 @@ class CreateCardState(State):
         try:
             card_to_save = Card.from_dict(self.temp_data.copy())
             context.active_work_in_progress = card_to_save
-            context.save_active_card()
-            context.notice = "Card saved."
+            context.notice = "Card saved." + context.save_active_card()
         except (ValueError, TypeError) as e: context.notice = f"Card not saved: {e}"
 
     @trace_calls
