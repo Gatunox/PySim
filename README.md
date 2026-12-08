@@ -35,7 +35,7 @@ python3 pysim.py
 1. In the main menu, choose `3` (Connections), then `1` (Connect), then the `Localhost` connection. The top line should say you are connected. Press `B` to go back.
 2. Choose `1` (Execute Tests) and open the group `develop`, then a subgroup such as `initial_test`, then a sequence.
 3. The screen lists the sequence's role and steps (the sample sequences are `Acquirer`). Type `R` to run it, or `R 5` to run it 5 times.
-4. Each step shows Pass, Warning or Fail. The full exchange, request and response side by side, is written under `logs/`.
+4. Each step shows Pass, Warning or Fail, and `V <step>` shows its message on screen. The full exchange, request and response side by side, is written under `logs/`.
 
 To try the other direction, start the host in client mode (`2`) and in PySim connect to `Local Server`, then run a sequence whose role is `Issuer` (`/role` in Configure -> Test Sequences -> Modify switches it).
 
@@ -202,6 +202,10 @@ Steps are numbered `#1`, `#2`… `R` runs it, and `R <n>` runs it `n` times (up 
 - **Fail:** a different MTI or value.
 - **Failed: Timeout:** no answer before the timeout.
 
+When the run ends, `V <step>` (for example `V 2`) shows the message of that step: its MTI and DEs, with subfields broken out. On a validated step, a DE whose value differs is red, with the expected value under it, and a missing or extra DE is yellow. With `R <n>`, a run number picks the run first.
+
+To run several sequences in a row, enter `/all` in a list: on the sub-groups of a group it runs every sequence of the group, on the sequences of a sub-group every sequence of the sub-group, and on the sequences found by `/tags` every one found. The preparation screen lists them with their roles; set the timeout and press `R`. Each sequence runs once with its own role, in name order. `S` stops the batch, and the sequences after it are left *Not run*. When the batch ends, a summary shows each sequence's result: Pass, Warning, Fail, or the step that failed (`Failed: Timeout`). Enter a sequence's number to open its results, where `V <step>` also works.
+
 The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows the request and the response side by side, with subfields broken out.
 
 ### Settings
@@ -230,7 +234,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
   - From a card: PAN, track 2, expiry and so on.
   - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
 - **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and both test messages and sequences can be filtered by them.
-- **Colors.** Tags show in blue; step statuses in gray (Pending, Skipped), cyan (Sent, Waiting), yellow (Cancelled) or red (Failed), and their results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); error messages in red and notices (`DE-7 added.`, `STAN updated.`) in green; screen titles in bold cyan; option numbers (`1.`), commands (`[B]ack`, `[R]un Sequence`) and `/actions` in yellow; the step arrows `←` (sent) and `→` (received) in bold green, and step names in Execute in bold white. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
+- **Colors.** Tags show in blue; step statuses in gray (Pending, Skipped, Not run), cyan (Sent, Waiting), yellow (Cancelled) or red (Failed), and their results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); error messages in red and notices (`DE-7 added.`, `STAN updated.`) in green; screen titles in bold cyan; option numbers (`1.`), commands (`[B]ack`, `[R]un Sequence`) and `/actions` in yellow; the step arrows `←` (sent) and `→` (received) in bold green, and step names in Execute in bold white. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
 - **Test sequences** chain test messages into request/response exchanges:
   - Responses are checked against what was expected: Pass, Warning (missing or extra DEs) or Fail (different MTI or values).
   - A sequence can be run up to 10 times in a row.
@@ -245,7 +249,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
 
 | Option | What it does |
 |---|---|
-| 1. Execute Tests | Pick a sequence, see its steps, choose the timeout, then run it with `R`, or `R <n>` to repeat it up to 10 times |
+| 1. Execute Tests | Pick a sequence, see its steps, choose the timeout, then run it with `R`, or `R <n>` to repeat it up to 10 times; `/all` runs a whole group, sub-group or tag search |
 | 2. Configure Messages/Tests | Banks, prefixes (BINs), keys (ZPKs), cards, message templates, test messages and test sequences |
 | 3. Connections | Connect as a client to a host, or listen as a server; add your own hosts under Configure |
 | 4. Settings | Screen size (16–50 rows, 80–200 columns), STAN, timeout, log level |

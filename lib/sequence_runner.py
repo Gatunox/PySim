@@ -69,6 +69,18 @@ def plan_steps(mtis: list) -> list[tuple[str, int, int | None]]:
     return plan
 
 
+def is_compared(de_num: int, test_message: TestMessage) -> bool:
+    """Whether a data element's value is checked: DE-11 always, others when their expected value is known in advance."""
+    tcv = test_message.element_values.get(de_num)
+    return de_num == 11 or (tcv is not None and tcv.value_type in COMPARED_VALUE_TYPES)
+
+
+def mismatched_elements(expected: ISOMessage, received: ISOMessage, test_message: TestMessage) -> list[int]:
+    """The compared data elements present in both messages whose values differ."""
+    return [de_num for de_num in sorted((set(expected.elements) & set(received.elements)) - {1})
+            if is_compared(de_num, test_message) and received.elements[de_num].value != expected.elements[de_num].value]
+
+
 def validate_message(expected: ISOMessage, received: ISOMessage, test_message: TestMessage) -> tuple[str, str]:
     """Compares a received message with the one its test message describes.
 
@@ -80,11 +92,7 @@ def validate_message(expected: ISOMessage, received: ISOMessage, test_message: T
         mismatched.append(f"MTI {received.mti}, expected {expected.mti}")
     expected_keys = set(expected.elements) - {1}
     received_keys = set(received.elements) - {1}
-    for de_num in sorted(expected_keys & received_keys):
-        tcv = test_message.element_values.get(de_num)
-        compared = de_num == 11 or (tcv is not None and tcv.value_type in COMPARED_VALUE_TYPES)
-        if compared and received.elements[de_num].value != expected.elements[de_num].value:
-            mismatched.append(f"DE-{de_num}")
+    mismatched += [f"DE-{de_num}" for de_num in mismatched_elements(expected, received, test_message)]
     missing = sorted(expected_keys - received_keys)
     extra = sorted(received_keys - expected_keys)
 
@@ -94,3 +102,15 @@ def validate_message(expected: ISOMessage, received: ISOMessage, test_message: T
     if extra: parts.append(f"Extra: {', '.join(f'DE-{d}' for d in extra)}")
     status = "Fail" if mismatched else "Warning" if parts else "Pass"
     return status, "; ".join(parts)
+
+
+def sequence_result(statuses: list[str]) -> str:
+    """A run's result from its step statuses: the first step that failed or was cancelled ('Failed: Timeout'),
+    else the worst result received (Fail, then Warning), else Pass."""
+    for status in statuses:
+        if status.startswith(("Failed", "Cancelled")):
+            return status
+    for result in ("Fail", "Warning"):
+        if f"Received - {result}" in statuses:
+            return result
+    return "Pass"

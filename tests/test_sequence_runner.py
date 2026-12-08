@@ -134,3 +134,14 @@ class TestGenerateExpected(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSequenceResult(unittest.TestCase):
+    def test_the_worst_step_decides(self):
+        from lib.sequence_runner import sequence_result
+        self.assertEqual(sequence_result(["Sent", "Received - Pass"]), "Pass")
+        self.assertEqual(sequence_result(["Sent", "Received - Warning", "Sent", "Received - Pass"]), "Warning")
+        self.assertEqual(sequence_result(["Sent", "Received - Warning", "Sent", "Received - Fail"]), "Fail")
+        self.assertEqual(sequence_result(["Sent", "Received - Fail", "Failed: Timeout", "Pending"]), "Failed: Timeout")
+        self.assertEqual(sequence_result(["Sent", "Cancelled", "Pending"]), "Cancelled")
+        self.assertEqual(sequence_result(["Sent", "Sent", "Skipped: issuer only"]), "Pass")

@@ -17,8 +17,9 @@ from lib.message_generator import MessageGenerator
 from lib.transaction_logger import log_transaction
 from lib.iso_message import ISOMessage
 from lib.formats import get_format
-from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, APPROVE, WILDCARD_ROLES
+from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, sequence_result, APPROVE, WILDCARD_ROLES
 from lib import subfields
+from lib.step_view import message_lines
 from lib.colors import paint, paint_status, pad, paint_arrow, paint_span, paint_title
 from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags, fit_tag_lines
 from lib.definitions import get_definitions
@@ -55,6 +56,9 @@ class ExecuteMenuState(State):
         self.config_mode = None
         self._current_step = 0
         self.repetitions = 1; self.current_run = 0; self.run_statuses = []
+        self.step_messages = {}; self.run_messages = []  # per step: (message, expected, test message, layouts)
+        self.batch = []; self.batch_name = ""; self.batch_from = 0; self.batch_index = 0  # the sequences /all runs, one after another
+        self.batch_results = []  # per sequence of the batch: what its results screen needs
 
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None, block_for_input=True):
         draw_screen(context, body_content, title=title, top_right=body_top_right_text, hint=action_hint, message=self.error, commands=commands, page_info=page_info)
@@ -77,8 +81,10 @@ class ExecuteMenuState(State):
             elif self.phase == 3: self._phase_configure_run(context)
             elif self.phase == 4: self._phase_execute(context); return context.back_to_previous_state()
             elif self.phase == 5: self._phase_select_by_tags(context)
-            elif self.phase == 6:  # Connect, then back to the same sequence
-                self.phase = 3; self.resume = True; self.error = ""
+            elif self.phase == 7: self._phase_configure_batch(context)
+            elif self.phase == 8: self._phase_execute_batch(context); return context.back_to_previous_state()
+            elif self.phase == 6:  # Connect, then back to the same sequence (or batch)
+                self.phase = 7 if self.batch else 3; self.resume = True; self.error = ""
                 return context.get_state('SelectConnectionMenuState', action='connect')
             else: return context.back_to_previous_state()
 
@@ -144,7 +150,10 @@ class ExecuteMenuState(State):
     def _phase_select_subgroup(self, context):
         subgroups = sorted(set(s.name.split('.')[1] for s in context.test_sequence_manager.data if s.name.startswith(f"{self.selected_group}.")))
         title = [f"Group: {self.selected_group}", "└─ Select a Sub-Group"]
-        choice = self._render_selection_list(context, title, subgroups, "Select Sub-Group", "Enter number or command: ").lower()
+        choice = self._render_selection_list(context, title, subgroups, "Select Sub-Group", "Enter number or command: ",
+                                             action_hint=f"Actions: /all (run every sequence of {self.selected_group})").lower()
+        if choice in ('/a', '/all'):
+            self._start_batch([s for s in context.test_sequence_manager.data if s.name.startswith(f"{self.selected_group}.")], self.selected_group); return
         if (selected := self._handle_list_choice(choice, subgroups)) == 'back':
             self.list_page = 0; self.phase = 0; self.selected_group = None
         elif selected is not None:
@@ -156,7 +165,9 @@ class ExecuteMenuState(State):
         sequences = sorted([s for s in context.test_sequence_manager.data if s.name.startswith(prefix)], key=lambda s: s.name)
         title = [f"Group: {self.selected_group}", f"└─ Sub-Group: {self.selected_subgroup}", "   └─ Select a Sequence"]
         choice = self._render_selection_list(context, title, [f"{s.name.replace(prefix, '')} ({len(s.steps)} steps)" for s in sequences], "Select Sequence", "Enter number or command: ",
-                                             tags=self._tags_of(context, sequences)).lower()
+                                             action_hint=f"Actions: /all (run every sequence of {prefix[:-1]})", tags=self._tags_of(context, sequences)).lower()
+        if choice in ('/a', '/all'):
+            self._start_batch(sequences, prefix[:-1]); return
         if (selected := self._handle_list_choice(choice, sequences)) == 'back':
             self.list_page = 0; self.phase = 1; self.selected_subgroup = None
         elif selected is not None:
@@ -179,11 +190,13 @@ class ExecuteMenuState(State):
         sequences = sequences_with_tags(context.test_sequence_manager.data, context.test_message_manager.data, self.search_tags)
         title = [f"Tags: {paint(', '.join(self.search_tags), 'blue')}", f"└─ {len(sequences)} sequence(s) found"]
         choice = self._render_selection_list(context, title, [f"{s.name} ({len(s.steps)} steps)" for s in sequences],
-                                             "Select Sequence", "Enter number or command: ", action_hint="Actions: /tags (new search)",
+                                             "Select Sequence", "Enter number or command: ", action_hint="Actions: /tags (new search) /all (run every one found)",
                                              tags=self._tags_of(context, sequences)).lower()
         if choice in ('/t', '/tags'):
             if tags := self._ask_tags(context): self.search_tags = tags; self.list_page = 0
             return
+        if choice in ('/a', '/all'):
+            self._start_batch(sequences, f"tags {', '.join(self.search_tags)}"); return
         if (selected := self._handle_list_choice(choice, sequences)) == 'back':
             self.list_page = 0; self.phase = 0; self.search_tags = []
         elif selected is not None:
@@ -192,7 +205,7 @@ class ExecuteMenuState(State):
     @trace_calls
     def _phase_configure_run(self, context):
         self.execution_role = self.active_sequence.role  # set when the sequence is configured
-        body = ["  Configuration Options:", "", f"    Role:    {self.execution_role.capitalize()}", f"    Timeout: {self.timeout_option.capitalize()}{f' ({self.custom_timeout}s)' if self.timeout_option == 'custom' else f' ({ui.default_timeout}s)' if self.timeout_option == 'default' else ''}", ""]
+        body = ["  Configuration Options:", "", f"    Role:    {self.execution_role.capitalize()}", f"    Timeout: {self._timeout_text()}", ""]
         tags = sorted(sequence_tags(self.active_sequence, context.test_message_manager.data))
         body[-1:-1] = fit_tag_lines("    Tags:    ", tags, ui.columns, MAX_ITEM_LINES)
         steps = self.active_sequence.steps; per_page = max(1, ui.rows - 2 - len(body) - 1)  # the lines left under the options and the steps heading
@@ -227,6 +240,88 @@ class ExecuteMenuState(State):
         if choice in ('/t', '/timeout'): self._configure_timeout(context)
         else: self.error = "Invalid choice."
 
+    def _timeout_text(self) -> str:
+        return f"{self.timeout_option.capitalize()}{f' ({self.custom_timeout}s)' if self.timeout_option == 'custom' else f' ({ui.default_timeout}s)' if self.timeout_option == 'default' else ''}"
+
+    def _start_batch(self, sequences, name):
+        if not sequences: self.error = "No sequences to run."; return
+        self.batch = sorted(sequences, key=lambda s: s.name); self.batch_name = name
+        self.batch_from = self.phase; self.step_list_page = 0; self.phase = 7
+
+    @trace_calls
+    def _phase_configure_batch(self, context):
+        """Like a sequence's preparation, for the sequences /all runs: their roles and steps, the timeout, R to run them all."""
+        body = ["  Configuration Options:", "", f"    Run:     every sequence {'with ' if self.batch_from == 5 else 'of '}{self.batch_name}", f"    Timeout: {self._timeout_text()}", ""]
+        per_page = max(1, ui.rows - 2 - len(body) - 1)
+        pages = math.ceil(len(self.batch) / per_page); self.step_list_page = min(self.step_list_page, pages - 1)
+        page_text = f"Page {self.step_list_page + 1}/{pages}" if pages > 1 else ""
+        body.append(f"  Sequences ({len(self.batch)}):".ljust(ui.columns - len(page_text)) + page_text)
+        start = self.step_list_page * per_page
+        for i, sequence in enumerate(self.batch[start:start + per_page], start=start):
+            body.append(f"    #{i+1}. {sequence.name} ({sequence.role.capitalize()}, {len(sequence.steps)} steps)"[:ui.columns])
+        nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
+        can_connect = not context.is_connected() and not context.simulator
+        cmds = ["[R]un All", "[C]onnect" if can_connect else None, nav, "[B]ack"]
+        choice = self._render_screen(context, None, body, cmds, "Preparation", "Enter action or command: ",
+                                     action_hint="Actions: /timeout;  Run: R runs each sequence once, in this order").lower()
+        if choice == 'b': self.phase = self.batch_from; self.batch = []; self.step_list_page = 0; return
+        if choice in ('p', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
+        if choice in ('n', 'next') and self.step_list_page < pages - 1: self.step_list_page += 1; return
+        if choice in ('r', 'run'):
+            context.process_network_events()
+            if context.is_connected(): self.phase = 8
+            elif context.simulator: self.error = "No client connected yet. Wait for it to connect, then run again."
+            else: self.error = "Not connected. Press C to connect."
+            return
+        if choice in ('c', 'connect') and can_connect: self.phase = 6; return
+        if choice in ('/t', '/timeout'): self._configure_timeout(context)
+        else: self.error = "Invalid choice."
+
+    @trace_calls
+    def _phase_execute_batch(self, context):
+        """Runs the sequences one after another; a stop or a lost connection leaves the rest not run. Then shows the summary."""
+        self.batch_results = []
+        for self.batch_index, sequence in enumerate(self.batch):
+            if self.is_cancelled or not context.is_connected():
+                self.batch_results.append({"result": "Not run"}); continue
+            self.active_sequence = sequence; self.execution_role = sequence.role; self.repetitions = 1; self.error = ""
+            self._run_repetitions(context)
+            self.batch_results.append({"result": sequence_result(list(self.step_statuses.values())),
+                                       "sequence": sequence, "role": sequence.role, "run_statuses": self.run_statuses,
+                                       "run_messages": self.run_messages, "cancelled": self.is_cancelled, "error": self.error})
+        self.error = ""
+        self._show_batch_summary(context)
+
+    def _show_batch_summary(self, context):
+        """Each sequence of the batch with its result; its number opens its results screen."""
+        stopped = self.is_cancelled; page = 0
+        while True:
+            title = "Batch Stopped:" if stopped else "Batch Finished:"
+            lines = []
+            for i, (sequence, outcome) in enumerate(zip(self.batch, self.batch_results)):
+                result = f" ({outcome['result']})"
+                lines.append(f"  {i+1}. {sequence.name}"[:ui.columns - len(result)] + f" ({paint_status(outcome['result'])})")
+            per_page = max(1, ui.rows - 2 - 3); pages = math.ceil(len(lines) / per_page); page = min(page, pages - 1)
+            page_text = f"Page {page + 1}/{pages}" if pages > 1 else ""
+            body = [pad(paint_title(title), ui.columns - len(page_text)) + page_text, f"  {self.batch_name}", ""] + lines[page * per_page:(page + 1) * per_page]
+            nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
+            choice = self._render_screen(context, None, body, [nav, "[B]ack"], "Batch Results", "Enter number or command: ",
+                                         action_hint="See a sequence's results: enter its number").lower()
+            if choice == 'b': return
+            if choice in ('p', 'prev') and page > 0: page -= 1
+            elif choice in ('n', 'next') and page < pages - 1: page += 1
+            elif choice.isdigit() and 1 <= int(choice) <= len(self.batch):
+                outcome = self.batch_results[int(choice) - 1]
+                if "sequence" not in outcome: self.error = f"{self.batch[int(choice) - 1].name} was not run."; continue
+                self.active_sequence = outcome["sequence"]; self.execution_role = outcome["role"]; self.repetitions = 1
+                self.run_statuses = outcome["run_statuses"]; self.run_messages = outcome["run_messages"]
+                self.current_run = 0; self.step_statuses = self.run_statuses[0]; self.step_messages = self.run_messages[0]
+                self.is_cancelled = outcome["cancelled"]; self.error = outcome["error"]
+                self._show_results(context)
+                self.is_cancelled = stopped; self.error = ""
+            elif choice.isdigit(): self.error = f"Sequence must be from 1 to {len(self.batch)}."
+            elif choice: self.error = "Invalid choice."
+
     def _configure_timeout(self, context):
         title = None; body = ["  Timeout Options:", "", f"    1. Default ({ui.default_timeout}s)", "    2. Custom", "    3. None"]
         cmds = ["[B]ack"]; page_info = "Timeout Setup"; prompt = "Enter number: "
@@ -244,13 +339,17 @@ class ExecuteMenuState(State):
 
     @trace_calls
     def _phase_execute(self, context):
-        self.run_statuses = []
+        self._run_repetitions(context)
+        self._show_results(context)
+
+    def _run_repetitions(self, context):
+        self.run_statuses = []; self.run_messages = []
         for run in range(self.repetitions):
             self.current_run = run; self.execution_page = 0
             self.step_statuses = {i: "Pending" for i in range(len(self.active_sequence.steps))}
-            self.run_statuses.append(self.step_statuses)
+            self.step_messages = {}
+            self.run_statuses.append(self.step_statuses); self.run_messages.append(self.step_messages)
             if not self._execute_sequence(context): break  # a failed or stopped run ends the repetitions
-        self._show_results(context)
 
     def _execute_sequence(self, context) -> bool:
         """Runs the sequence as request/response exchanges: a request step followed by a response step is one exchange.
@@ -297,7 +396,7 @@ class ExecuteMenuState(State):
         request_tm = test_messages[i]; layouts = self._layouts_for(context, request_tm, test_messages[j] if j is not None else None)
         request_msg = MessageGenerator.generate_request(context, request_tm)
         request_bytes = self._format_for(context, request_tm).pack(request_msg)
-        self.step_statuses[i] = "Sent"
+        self.step_statuses[i] = "Sent"; self.step_messages[i] = (request_msg, None, None, layouts)
         self._draw_execution_screen(context, 'running')
         if j is None:
             context.send_message(request_bytes)
@@ -316,10 +415,12 @@ class ExecuteMenuState(State):
         if test_messages[j] is None:  # Any response: accepted as it comes
             response_msg = self._format_for(context, request_tm).unpack(received_bytes)
             status, detail = "Pass", ""
+            self.step_messages[j] = (response_msg, None, None, layouts)
         else:
             response_msg = self._format_for(context, test_messages[j]).unpack(received_bytes)
             expected = MessageGenerator.generate_response(context, test_messages[j], request_msg)
             status, detail = validate_message(expected, response_msg, test_messages[j])
+            self.step_messages[j] = (response_msg, expected, test_messages[j], layouts)
         self.step_statuses[j] = f"Received - {status}"
         log_transaction(self.active_sequence.name, request_msg, response_msg, status, self.execution_role, detail, layouts)
         return True
@@ -341,7 +442,7 @@ class ExecuteMenuState(State):
         stan_element = request_msg.elements.get(11)
         expected = MessageGenerator.generate_expected(context, request_tm, stan_element.value if stan_element else "000000")
         status, detail = validate_message(expected, request_msg, request_tm)
-        self.step_statuses[i] = f"Received - {status}"
+        self.step_statuses[i] = f"Received - {status}"; self.step_messages[i] = (request_msg, expected, request_tm, layouts)
         if j is None:
             log_transaction(self.active_sequence.name, request_msg, None, status, self.execution_role, detail, layouts)
             return True
@@ -353,7 +454,7 @@ class ExecuteMenuState(State):
             response_msg = MessageGenerator.generate_response(context, test_messages[j], request_msg)
             response_format = self._format_for(context, test_messages[j])
         context.send_message(response_format.pack(response_msg))
-        self.step_statuses[j] = "Sent"
+        self.step_statuses[j] = "Sent"; self.step_messages[j] = (response_msg, None, None, layouts)
         log_transaction(self.active_sequence.name, request_msg, response_msg, status, self.execution_role, detail, layouts)
         return True
 
@@ -380,11 +481,40 @@ class ExecuteMenuState(State):
             if choice == 'b': return
             if choice.isdigit() and len(self.run_statuses) > 1:
                 if 1 <= int(choice) <= len(self.run_statuses):
-                    self.current_run = int(choice) - 1; self.step_statuses = self.run_statuses[self.current_run]; self.execution_page = 0
+                    self.current_run = int(choice) - 1; self.execution_page = 0
+                    self.step_statuses = self.run_statuses[self.current_run]; self.step_messages = self.run_messages[self.current_run]
                 else: self.error = f"Run must be from 1 to {len(self.run_statuses)}."
                 continue
+            words = choice.split()
+            if words and words[0] in ('v', 'view'):
+                self._view_step(context, words[1:]); continue
             if choice == '<' and self.execution_page > 0: self.execution_page -= 1; self.error = ""
             elif choice == '>' and self.execution_page < total_pages - 1: self.execution_page += 1; self.error = ""
+            elif choice: self.error = "Invalid command."
+
+    def _view_step(self, context, args):
+        """Shows the message of step `args[0]` of the run on screen, paged, until the user goes back."""
+        steps = self.active_sequence.steps
+        if len(args) != 1 or not args[0].isdigit() or not 1 <= int(args[0]) <= len(steps):
+            self.error = f"Enter V and a step number from 1 to {len(steps)}, e.g. V 1."; return
+        index = int(args[0]) - 1
+        if index not in self.step_messages:
+            self.error = f"Step #{index + 1} has no message ({self.step_statuses.get(index, 'Pending')})."; return
+        message, expected, test_message, layouts = self.step_messages[index]
+        lines = message_lines(message, ui.columns, expected, test_message, layouts)
+        arrow = step_arrow(self.execution_role, step_mti(steps[index], context.test_message_manager.data, context.message_template_manager.data))
+        run_text = f" (run {self.current_run + 1} of {len(self.run_statuses)})" if len(self.run_statuses) > 1 else ""
+        heading = f"Step #{index + 1} of {self.active_sequence.name}{run_text}"
+        step_line = paint_arrow(f"  {arrow} {paint(steps[index], 'step')} ({paint_status(self.step_statuses[index])})")
+        per_page = max(1, ui.rows - 2 - 3); pages = math.ceil(len(lines) / per_page); page = 0  # under the heading, the step and a blank line
+        while True:
+            page_text = f"Page {page + 1}/{pages}" if pages > 1 else ""
+            nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
+            body = [pad(paint_title(heading), ui.columns - len(page_text)) + page_text, step_line, ""] + lines[page * per_page:(page + 1) * per_page]
+            choice = self._render_screen(context, None, body, [nav, "[B]ack"], "Step Message", "Enter command: ").lower()
+            if choice == 'b': return
+            if choice in ('p', 'prev') and page > 0: page -= 1
+            elif choice in ('n', 'next') and page < pages - 1: page += 1
             elif choice: self.error = "Invalid command."
 
     def _layouts_for(self, context, *test_messages) -> dict:
@@ -453,6 +583,7 @@ class ExecuteMenuState(State):
         page_text = f"Page {self.execution_page + 1}/{total_pages}"; final_action_hint = action_hint
         pagination_controls, commands, prompt = "", [], ""
         run_text = f" (run {self.current_run + 1} of {self.repetitions})" if self.repetitions > 1 else ""
+        if self.batch and execution_status in ('running', 'stopping'): run_text += f"  [sequence {self.batch_index + 1} of {len(self.batch)}]"
 
         if execution_status == 'running':
             title = "Executing Sequence:"; prompt = "Enter command: "; commands = ["[S]top"]
@@ -464,8 +595,10 @@ class ExecuteMenuState(State):
         else:
             title = "Execution Finished:" if execution_status == 'finished' else "Execution Stopped:"
             prompt = "Enter command: "; commands = ["[B]ack"]
+            commands.insert(0, "[V]iew Step")
             if len(self.run_statuses) > 1: commands.append(f"Run [1-{len(self.run_statuses)}]")
-            if not self.error and total_pages > 1 and not final_action_hint: final_action_hint = "Actions: use < or > for page navigation"
+            if not final_action_hint:
+                final_action_hint = "View a step's message: V <step>" + ("; pages: < or >" if total_pages > 1 else "")
             
             if total_pages <= 1: pagination_controls = ""
             elif self.execution_page == 0: pagination_controls = f"{page_text} >"
