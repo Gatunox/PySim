@@ -6,7 +6,7 @@ from .ui import ui, paginate_blocks
 from core.models import TestSequence
 from lib.log import get_logger, trace_calls
 from lib.sequence_runner import step_label
-from lib.colors import paint, pad, paint_arrow, paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint, pad, paint_arrow, paint_connection, paint_footer, paint_body, paint_title, paint_message
 from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags, fit_tag_lines, wrap_with_tags
 
 logger = get_logger(__name__)
@@ -37,7 +37,7 @@ class ConfigureSequenceMenuState(State):
         print("-" * ui.columns)
         hint_line_content = f"{action_hint}" if action_hint else ""
         if self.error:
-            second_to_last_line, last_line = hint_line_content, paint_error(self.error)
+            second_to_last_line, last_line = hint_line_content, paint_message(self.error, ui.columns)
         else:
             second_to_last_line, last_line = "", hint_line_content
         main_content_height = ui.rows - 2

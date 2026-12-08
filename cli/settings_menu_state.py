@@ -2,12 +2,16 @@
 
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui, MIN_ROWS, MAX_ROWS, MIN_COLUMNS, MAX_COLUMNS
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_message
 from lib.log import get_logger, trace_calls
 import json
 import logging
+import os
+import subprocess
 
 logger = get_logger(__name__)
+
+ISSUES_URL = "https://github.com/Gatunox/PySim/issues"
 
 
 class SettingsMenuState(State):
@@ -20,7 +24,7 @@ class SettingsMenuState(State):
         return isinstance(other, SettingsMenuState)
 
     @trace_calls
-    def _render_screen(self, context, body_content, commands, page_info, prompt):
+    def _render_screen(self, context, body_content, commands, page_info, prompt, hint=""):
         clear_screen()
         print(f"Connection status: {paint_connection(context.get_connection_status())}\n")
         print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
@@ -30,7 +34,8 @@ class SettingsMenuState(State):
         if padding > 0: full_body.extend([""] * padding)
         full_body = full_body[:content_area_height]
         print("\n".join(paint_body(full_body)))
-        print("\n" + paint_error(f"Error: {self.error}") if self.error else "\n")
+        print(hint)
+        print(paint_message(self.error, ui.columns) if self.error else "")
         print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands))
         footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
@@ -42,7 +47,7 @@ class SettingsMenuState(State):
         context.add_breadcrumbs_menu("Settings")
         context.add_previous_state(self)
 
-        body_content = [
+        self.body_content = body_content = [
             paint_title("Settings Menu:"),
             "",
             "  1. Configure Max Rows",
@@ -54,6 +59,7 @@ class SettingsMenuState(State):
             "  7. Show App Version"
         ]
         commands = ["[B]ack"]
+        self.context = context
         page_info = "Settings Menu"
         prompt = "Enter your choice: "
 
@@ -79,55 +85,57 @@ class SettingsMenuState(State):
             else:
                 self.error = "Invalid choice. Please try again."
 
+    def _ask(self, prompt, hint=""):
+        """Asks for a value on the Settings screen itself, with `hint` above the prompt."""
+        return self._render_screen(self.context, self.body_content, ["[B]ack"], "Settings Menu", prompt, hint)
+
     def _configure_max_rows(self, context):
-        value = self._read_size("max rows", ui.max_rows, MIN_ROWS, MAX_ROWS)
+        value = self._read_number("max rows", ui.max_rows, MIN_ROWS, MAX_ROWS)
         if value is not None:
             ui.rows = value; ui.save()
             self.error = f"Max rows set to {value}"
 
     def _configure_max_columns(self, context):
-        value = self._read_size("max columns", ui.columns, MIN_COLUMNS, MAX_COLUMNS)
+        value = self._read_number("max columns", ui.columns, MIN_COLUMNS, MAX_COLUMNS)
         if value is not None:
             ui.columns = value; ui.save()
             self.error = f"Max columns set to {value}"
 
-    def _read_size(self, label, current, minimum, maximum):
-        """Asks for a screen size between minimum and maximum; returns None (and sets the error) otherwise."""
+    def _read_number(self, label, current, minimum, maximum=None):
+        """Asks for a number from minimum (to maximum); returns None (and sets the error) otherwise; blank keeps it."""
+        limits = f"{minimum}-{maximum}" if maximum else f"{minimum} or more"
+        choice = self._ask(f"Enter new {label} ({limits}, current: {current}): ", "Leave blank to keep the current value.")
+        if not choice:
+            self.error = f"{label.capitalize()} unchanged."; return None
         try:
-            value = int(input(f"Enter new {label} ({minimum}-{maximum}, current: {current}): "))
+            value = int(choice)
         except ValueError:
             self.error = "Invalid input."; return None
-        if not minimum <= value <= maximum:
-            self.error = f"{label.capitalize()} must be between {minimum} and {maximum}."; return None
+        if value < minimum or (maximum and value > maximum):
+            self.error = f"{label.capitalize()} must be {'between ' + str(minimum) + ' and ' + str(maximum) if maximum else str(minimum) + ' or more'}."; return None
         return value
 
     def _view_edit_stan(self, context):
         try:
             with open("data/stan.json", "r") as f:
                 stan_data = json.load(f)
-            current_stan = stan_data.get("stan", "Not Set")
-            print(f"Current STAN: {current_stan}")
-            new_stan = input("Enter new STAN (leave blank to keep): ")
-            if new_stan:
-                stan_data["stan"] = new_stan
-                with open("data/stan.json", "w") as f:
-                    json.dump(stan_data, f)
-                self.error = "STAN updated."
-            else:
-                self.error = "STAN unchanged."
         except (FileNotFoundError, json.JSONDecodeError):
-            self.error = "Error accessing STAN file."
+            self.error = "Error accessing STAN file."; return
+        current_stan = stan_data.get("stan", "Not Set")
+        new_stan = self._ask("Enter new STAN: ", f"Current STAN: {current_stan}. Leave blank to keep it.")
+        if new_stan:
+            stan_data["stan"] = new_stan
+            with open("data/stan.json", "w") as f:
+                json.dump(stan_data, f)
+            self.error = "STAN updated."
+        else:
+            self.error = "STAN unchanged."
 
     def _set_default_timeout(self, context):
-        try:
-            new_timeout = int(input("Enter new default timeout in seconds (current: 30): "))
-            if new_timeout > 0:
-                context.default_timeout = new_timeout  # Assume context has a way to store this
-                self.error = f"Default timeout set to {new_timeout} seconds"
-            else:
-                self.error = "Timeout must be positive."
-        except ValueError:
-            self.error = "Invalid input."
+        value = self._read_number("default timeout in seconds", ui.default_timeout, 1)
+        if value is not None:
+            ui.default_timeout = value; ui.save()
+            self.error = f"Default timeout set to {value} seconds"
 
     def _set_log_level(self, context):
         levels = {
@@ -138,8 +146,7 @@ class SettingsMenuState(State):
             "error": logging.ERROR,
             "critical": logging.CRITICAL,
         }
-        print("Available log levels: trace, debug, info, warning, error, critical")
-        new_level = input("Enter new log level: ").lower()
+        new_level = self._ask("Enter new log level: ", f"Levels: {', '.join(levels)}.").lower()
         if new_level in levels:
             logging.getLogger().setLevel(levels[new_level])
             # Save to config file
@@ -159,9 +166,16 @@ class SettingsMenuState(State):
             self.error = "Invalid log level."
 
     def _report_bug_enhancement(self):
-        print("To report a bug or request an enhancement, please email: support@example.com")
-        self.error = "Thank you for your feedback!"
+        self.error = f"Report bugs and ideas at {ISSUES_URL}"
 
     def _show_app_version(self):
-        app_version = "1.0.0"  # Assume this is the app version
-        self.error = f"App Version: {app_version}"
+        self.error = f"App Version: {app_version()}"
+
+
+def app_version() -> str:
+    """The version of the checkout PySim runs from: its last commit and date, or 'unknown' outside git."""
+    try:
+        return subprocess.run(["git", "log", "-1", "--format=%h (%cs)"], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                              capture_output=True, text=True, timeout=5).stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"

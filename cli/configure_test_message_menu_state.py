@@ -7,7 +7,7 @@ from core.models import TestMessage
 from core.types import TestCaseValueType
 from lib.log import get_logger, trace_calls
 from lib.definitions import get_definitions
-from lib.colors import paint_from, pad, paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint_from, pad, paint_connection, paint_footer, paint_body, paint_title, paint_message
 from lib.tags import parse_tags, all_tags, wrap_with_tags, fit_tag_lines
 
 logger = get_logger(__name__)
@@ -40,7 +40,7 @@ class ConfigureTestMessageMenuState(State):
         hint_line_content = f"{action_hint}" if action_hint else ""
         if self.error:
             second_to_last_line = hint_line_content
-            last_line = paint_error(f"Error: {self.error}")
+            last_line = paint_message(self.error, ui.columns)
         else:
             second_to_last_line = ""
             last_line = hint_line_content

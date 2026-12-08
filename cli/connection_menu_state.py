@@ -6,7 +6,7 @@ import queue
 import threading
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_message
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -38,7 +38,7 @@ class ConnectionMenuState(State):
         
         hint_line_content = f"{action_hint}" if action_hint else ""
         if self.error:
-            second_to_last_line, last_line = hint_line_content, paint_error(f"Error: {self.error}")
+            second_to_last_line, last_line = hint_line_content, paint_message(self.error, ui.columns)
         elif self.status_message:
             second_to_last_line, last_line = "", self.status_message
         else:

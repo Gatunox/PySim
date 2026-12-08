@@ -3,7 +3,7 @@
 import logging
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_message
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ class CardSettingsMenuState(State):
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
         clear_screen(); print(f"Connection status: {paint_connection(context.get_connection_status())}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         hint_line_content = f"{action_hint}" if action_hint else ""
-        if self.error: second_to_last_line, last_line = hint_line_content, paint_error(f"Error: {self.error}")
+        if self.error: second_to_last_line, last_line = hint_line_content, paint_message(self.error, ui.columns)
         else: second_to_last_line, last_line = "", hint_line_content
         main_content_height = ui.rows - 2; main_content = []
         if title: main_content.extend([paint_title(title), ""])

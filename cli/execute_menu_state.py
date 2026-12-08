@@ -19,7 +19,7 @@ from lib.iso_message import ISOMessage
 from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, APPROVE, WILDCARD_ROLES
 from lib import subfields
-from lib.colors import paint, paint_status, pad, paint_arrow, paint_span, paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint, paint_status, pad, paint_arrow, paint_span, paint_connection, paint_footer, paint_body, paint_title, paint_message
 from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags, fit_tag_lines
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
@@ -29,7 +29,6 @@ logger = get_logger(__name__)
 
 EXECUTION_STEPS_PER_PAGE = 8  # at the minimum screen height; more rows show more steps
 MAX_REPETITIONS = 10
-DEFAULT_TIMEOUT = 30  # seconds to wait for each response
 MAX_ITEM_LINES = 3  # a sequence with its tags takes at most this many lines in a list; the rest are +N tags
 
 class ExecuteMenuState(State):
@@ -49,7 +48,7 @@ class ExecuteMenuState(State):
         self.selected_group = None; self.selected_subgroup = None; self.active_sequence = None
         self.list_pages = 1  # pages of the list last drawn
         self.search_tags = []  # set while browsing the sequences found by tags (phase 5)
-        self.timeout_option = 'default'; self.custom_timeout = 30; self.step_statuses = {}
+        self.timeout_option = 'default'; self.custom_timeout = ui.default_timeout; self.step_statuses = {}
         self.is_cancelled = False; self.step_list_page = 0
         self.execution_page = 0; self.active_wait_index = None; self.wait_start_time = None; self.wait_timeout = None
         self.execution_role = 'acquirer'
@@ -60,7 +59,7 @@ class ExecuteMenuState(State):
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None, block_for_input=True):
         clear_screen(); print(f"Connection status: {paint_connection(context.get_connection_status())}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         hint = f"{action_hint}" if action_hint else ""
-        if self.error: s_last, last = hint, paint_error(self.error)
+        if self.error: s_last, last = hint, paint_message(self.error, ui.columns)
         else: s_last, last = "", hint
         main_h = ui.rows - 2; main_c = []
         if title:
@@ -213,7 +212,7 @@ class ExecuteMenuState(State):
     @trace_calls
     def _phase_configure_run(self, context):
         self.execution_role = self.active_sequence.role  # set when the sequence is configured
-        body = ["  Configuration Options:", "", f"    Role:    {self.execution_role.capitalize()}", f"    Timeout: {self.timeout_option.capitalize()}{f' ({self.custom_timeout}s)' if self.timeout_option == 'custom' else f' ({DEFAULT_TIMEOUT}s)' if self.timeout_option == 'default' else ''}", ""]
+        body = ["  Configuration Options:", "", f"    Role:    {self.execution_role.capitalize()}", f"    Timeout: {self.timeout_option.capitalize()}{f' ({self.custom_timeout}s)' if self.timeout_option == 'custom' else f' ({ui.default_timeout}s)' if self.timeout_option == 'default' else ''}", ""]
         tags = sorted(sequence_tags(self.active_sequence, context.test_message_manager.data))
         body[-1:-1] = fit_tag_lines("    Tags:    ", tags, ui.columns, MAX_ITEM_LINES)
         steps = self.active_sequence.steps; per_page = max(1, ui.rows - 2 - len(body) - 1)  # the lines left under the options and the steps heading
@@ -249,7 +248,7 @@ class ExecuteMenuState(State):
         else: self.error = "Invalid choice."
 
     def _configure_timeout(self, context):
-        title = None; body = ["  Timeout Options:", "", f"    1. Default ({DEFAULT_TIMEOUT}s)", "    2. Custom", "    3. None"]
+        title = None; body = ["  Timeout Options:", "", f"    1. Default ({ui.default_timeout}s)", "    2. Custom", "    3. None"]
         cmds = ["[B]ack"]; page_info = "Timeout Setup"; prompt = "Enter number: "
         choice = self._render_screen(context, title, body, cmds, page_info, prompt).lower()
         if choice == 'b': return
@@ -431,7 +430,7 @@ class ExecuteMenuState(State):
         return False
 
     def _wait_for_request(self, context, step_index: int) -> bytes | None:
-        self.wait_timeout = DEFAULT_TIMEOUT if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
+        self.wait_timeout = ui.default_timeout if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
         self.wait_start_time = time.time(); self.active_wait_index = step_index; last_redraw_time = 0
         try:
             while not self.is_cancelled:
@@ -451,7 +450,7 @@ class ExecuteMenuState(State):
     def _send_and_wait(self, context, step_index: int, message_bytes: bytes) -> bytes | None:
         context.send_message(message_bytes)
         
-        self.wait_timeout = DEFAULT_TIMEOUT if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
+        self.wait_timeout = ui.default_timeout if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
         self.wait_start_time = time.time(); self.active_wait_index = step_index; last_redraw_time = 0
         
         try:

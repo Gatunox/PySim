@@ -1,15 +1,17 @@
-"""Screen size shared by every screen; set from Settings and kept in data/config.json."""
+"""Screen size shared by every screen, and the default response timeout; set from Settings and kept in data/config.json."""
 import json
 
 CONFIG_FILE = "data/config.json"
 MIN_ROWS, MAX_ROWS = 16, 50
 PATH_LINES = 2  # every screen keeps two lines for the path; a shorter one leaves the second blank
 MIN_COLUMNS, MAX_COLUMNS = 80, 200
+DEFAULT_TIMEOUT = 30  # seconds Execute waits for each message, unless the run sets another
 
 
 class ScreenSize:
     def __init__(self):
         self.max_rows, self.columns = MIN_ROWS, MIN_COLUMNS  # the setting
+        self.default_timeout = DEFAULT_TIMEOUT
         self.header_extra_lines = PATH_LINES - 1  # lines the path takes beyond its first; the content area loses them
         self.load()
 
@@ -34,6 +36,7 @@ class ScreenSize:
             return
         self.max_rows = min(max(int(config.get("max_rows", MIN_ROWS)), MIN_ROWS), MAX_ROWS)
         self.columns = min(max(int(config.get("max_columns", MIN_COLUMNS)), MIN_COLUMNS), MAX_COLUMNS)
+        self.default_timeout = max(int(config.get("default_timeout", DEFAULT_TIMEOUT)), 1)
 
     def save(self):
         try:
@@ -41,7 +44,7 @@ class ScreenSize:
                 config = json.load(f)
         except (FileNotFoundError, json.JSONDecodeError):
             config = {}
-        config["max_rows"], config["max_columns"] = self.max_rows, self.columns
+        config["max_rows"], config["max_columns"], config["default_timeout"] = self.max_rows, self.columns, self.default_timeout
         with open(CONFIG_FILE, "w") as f:
             json.dump(config, f)
 

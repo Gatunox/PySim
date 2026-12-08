@@ -2,7 +2,7 @@ import unittest
 from unittest import mock
 
 from lib import colors
-from lib.colors import ANSI, pad, paint_body, paint_arrow, paint_connection, paint_error, paint_footer, paint_status, paint_title, paint_span, visible_len
+from lib.colors import ANSI, pad, paint_body, paint_arrow, paint_connection, paint_message, paint_footer, paint_status, paint_title, paint_span, visible_len
 from lib.tags import fit_tag_lines, wrap_with_tags
 
 TAGS = ["CASHBACK", "COMPRA", "CONTACTLESS", "CUOTAS SIN INTERES", "EMV", "INTERNACIONAL", "NO PRESENCIAL"]
@@ -64,11 +64,12 @@ class TestScreenColors(unittest.TestCase):
                          " | \x1b[33m[B]ack (Cancel)\x1b[0m     Preparation")
         self.assertEqual(paint_footer("< > | Done | Back (Cancel)     Configure Steps"), "< > | Done | Back (Cancel)     Configure Steps")
 
-    def test_errors_in_red_notices_plain(self, _):
-        self.assertEqual(paint_error("Error: Invalid choice."), "\x1b[31mError: Invalid choice.\x1b[0m")
-        self.assertEqual(paint_error("Not connected. Press C to connect."), "\x1b[31mNot connected. Press C to connect.\x1b[0m")
+    def test_messages_errors_red_notices_green(self, _):
+        self.assertEqual(paint_message("Invalid choice.", 80), "\x1b[31mError: Invalid choice.\x1b[0m")
+        self.assertEqual(paint_message("Error: DE-9 does not exist.", 80), "\x1b[31mError: DE-9 does not exist.\x1b[0m")  # one prefix
         for notice in ["DE-7 added.", "Added step: buy", "Max rows set to 20", "STAN updated.", "Deletion cancelled."]:
-            self.assertEqual(paint_error(notice), notice)
+            self.assertEqual(paint_message(notice, 80), f"\x1b[32m{notice}\x1b[0m")
+        self.assertEqual(visible_len(paint_message("x" * 100, 80)), 80)
 
     def test_title(self, _):
         self.assertEqual(paint_title("Main Menu:"), "\x1b[1;36mMain Menu:\x1b[0m")

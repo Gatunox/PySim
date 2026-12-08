@@ -3,7 +3,7 @@ import math
 import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_arrow, paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint_arrow, paint_connection, paint_footer, paint_body, paint_title, paint_message
 from core.models import TestSequence
 from lib.sequence_runner import step_label, step_mti, is_response_step, ANY_RESPONSE, APPROVE, DECLINE, WILDCARD_ROLES
 from lib.log import get_logger, trace_calls
@@ -41,7 +41,7 @@ class CreateSequenceMenuState(State):
         print("-" * ui.columns)
         hint_line_content = f"{action_hint}" if action_hint else ""
         if self.error:
-            second_to_last_line, last_line = hint_line_content, paint_error(self.error)
+            second_to_last_line, last_line = hint_line_content, paint_message(self.error, ui.columns)
         else:
             second_to_last_line, last_line = "", hint_line_content
         main_content_height = ui.rows - 2

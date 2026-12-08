@@ -193,7 +193,7 @@ Then **1. Connect** with it. Only one connection is open at a time, and the top 
 
 ### Running a sequence
 
-**1. Execute Tests**, then pick the group, subgroup and sequence, or `/tags` to find it by its tags, as in Test sequences. The screen shows the sequence's role, its tags and its steps. Before running you can set the **timeout** (`/timeout`): how long to wait for each response: default (30 s), custom, or none.
+**1. Execute Tests**, then pick the group, subgroup and sequence, or `/tags` to find it by its tags, as in Test sequences. The screen shows the sequence's role, its tags and its steps. Before running you can set the **timeout** (`/timeout`): how long to wait for each response: default (30 s, or what Settings sets), custom, or none.
 
 Steps are numbered `#1`, `#2`… `R` runs it, and `R <n>` runs it `n` times (up to 10). If you are not connected yet, `C` opens Connect and comes back to the same sequence. Each step ends as:
 
@@ -209,8 +209,10 @@ The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows t
 **4. Settings** sets:
 - the screen size (rows and columns);
 - the next STAN;
-- the default timeout;
+- the default timeout, the one Execute uses unless a run sets another (kept in `data/config.json`);
 - the log level (`trace`, `debug`, `info`, `warning`, `error`, `critical`).
+
+It also shows where to report bugs and the app version (the checkout's last commit).
 
 ## Features
 
@@ -228,7 +230,7 @@ The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows t
   - From a card: PAN, track 2, expiry and so on.
   - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
 - **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and both test messages and sequences can be filtered by them.
-- **Colors.** Tags show in blue; step statuses in gray (Pending, Skipped), cyan (Sent, Waiting), yellow (Cancelled) or red (Failed), and their results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); error messages in red; screen titles in bold cyan; option numbers (`1.`), commands (`[B]ack`, `[R]un Sequence`) and `/actions` in yellow; the step arrows `←` (sent) and `→` (received) in bold green, and step names in Execute in bold white. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
+- **Colors.** Tags show in blue; step statuses in gray (Pending, Skipped), cyan (Sent, Waiting), yellow (Cancelled) or red (Failed), and their results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); error messages in red and notices (`DE-7 added.`, `STAN updated.`) in green; screen titles in bold cyan; option numbers (`1.`), commands (`[B]ack`, `[R]un Sequence`) and `/actions` in yellow; the step arrows `←` (sent) and `→` (received) in bold green, and step names in Execute in bold white. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
 - **Test sequences** chain test messages into request/response exchanges:
   - Responses are checked against what was expected: Pass, Warning (missing or extra DEs) or Fail (different MTI or values).
   - A sequence can be run up to 10 times in a row.

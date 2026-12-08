@@ -4,7 +4,7 @@ import logging
 import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_message
 from core.models import Bank
 from lib.validators import is_valid_fiid_length
 from lib.log import get_logger, trace_calls
@@ -32,7 +32,7 @@ class CreateBankMenuState(State):
     def _render_screen(self, context, title, body_content, commands, page_info, prompt):
         clear_screen(); print(f"Connection status: {paint_connection(context.get_connection_status())}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         hint_line_content = ""
-        if self.error: second_to_last_line, last_line = hint_line_content, paint_error(f"Error: {self.error}")
+        if self.error: second_to_last_line, last_line = hint_line_content, paint_message(self.error, ui.columns)
         else: second_to_last_line, last_line = "", hint_line_content
         main_content_height = ui.rows - 2; main_content = []
         if title: main_content.extend([paint_title(title), ""])

@@ -45,12 +45,16 @@ def paint_connection(status: str) -> str:
     return paint(status, "red")
 
 
-NOTICES = re.compile(r"(set to |updated\.|unchanged\.|added\.|deleted\.|^Added step|^Deleted step|cancelled\.|^App Version|^Thank you)")
+NOTICES = re.compile(r"(set to |updated\.|unchanged\.|added\.|deleted\.|^Added step|^Deleted step|cancelled\.|^App Version|^Report bugs)")
 
 
-def paint_error(message: str) -> str:
-    """The message line of a screen in red, unless it is a notice (something done: 'DE-7 added.', 'Max rows set to 20')."""
-    return message if NOTICES.search(message) else paint(message, "red")
+def paint_message(message: str, width: int) -> str:
+    """The message line of a screen, cut to `width`: a notice (something done: 'DE-7 added.', 'Max rows set to 20')
+    in green; an error in red, as 'Error: ...'."""
+    text = message.removeprefix("Error: ")
+    if NOTICES.search(text):
+        return paint(text[:width], "green")
+    return paint(f"Error: {text}"[:width], "red")
 
 
 def paint_title(title: str) -> str:

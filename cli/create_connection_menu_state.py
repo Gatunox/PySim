@@ -6,7 +6,7 @@ import copy
 from core.models import ConnectionValue
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_message
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -29,7 +29,7 @@ class CreateConnectionMenuState(State): # Renamed class
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
         clear_screen(); print(f"Connection status: {paint_connection(context.get_connection_status())}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         hint = f"{action_hint}" if action_hint else ""
-        if self.error: s_last, last = hint, paint_error(f"Error: {self.error}")
+        if self.error: s_last, last = hint, paint_message(self.error, ui.columns)
         else: s_last, last = "", hint
         main_h = ui.rows - 2; main_c = []
         if title: main_c.extend([paint_title(title), ""])

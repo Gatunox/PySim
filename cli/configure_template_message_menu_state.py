@@ -4,7 +4,7 @@ import math
 import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_error
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_message
 from core.models import MessageTemplate
 from lib.log import get_logger, trace_calls
 
@@ -35,7 +35,7 @@ class ConfigureTemplateMessageMenuState(State):
         hint_line_content = f"{action_hint}" if action_hint else ""
         if self.error:
             second_to_last_line = hint_line_content
-            last_line = paint_error(f"Error: {self.error}")
+            last_line = paint_message(self.error, ui.columns)
         else:
             second_to_last_line = ""
             last_line = hint_line_content
