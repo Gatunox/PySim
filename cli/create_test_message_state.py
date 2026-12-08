@@ -720,15 +720,15 @@ class CreateTestMessageState(State):
             room = ui.rows - 2 - 2  # under the title
             body = ["  Tags of this test message:", *fit_tag_lines("    ", tags, ui.columns, room - 3)]
             others = [tag for tag in all_tags(context.test_message_manager.data) if tag not in tags]
-            if others:  # in the lines left; the rest are summed up as +N tags, and /View-tags lists them all
+            if others:  # in the lines left; the rest are summed up as +N tags, and /View lists them all
                 body += ["", *fit_tag_lines("  Other tags in use: ", others, ui.columns, room - len(body) - 1)]
-            hint = "Action: /View-tags;  Add: tag[, other tag], Remove: -tag or -1(Last) or -(all)"
+            hint = "Actions: /View;  Add: tag[, other tag], Remove: -tag or -1(Last) or -(all)"
             choice = self._render_screen(context, f"Tags of '{self.temp_data['name']}'"[:ui.columns], body[:room], ["Back"],
                                          "Configure Tags", "Enter Tag[s] or action: ", action_hint=hint)
             self.error = ""  # an error is shown once
             if choice.strip().lower() in ["b", "back", ""]:
                 return
-            if choice.strip().lower() == "/view-tags":
+            if choice.strip().lower() in ["/v", "/view"]:
                 self._view_all_tags(context)
                 continue
             if choice.strip().startswith("/"):
