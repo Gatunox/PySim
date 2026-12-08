@@ -45,6 +45,14 @@ def paint_connection(status: str) -> str:
     return paint(status, "red")
 
 
+NOTICES = re.compile(r"(set to |updated\.|unchanged\.|added\.|deleted\.|^Added step|^Deleted step|cancelled\.|^App Version|^Thank you)")
+
+
+def paint_error(message: str) -> str:
+    """The message line of a screen in red, unless it is a notice (something done: 'DE-7 added.', 'Max rows set to 20')."""
+    return message if NOTICES.search(message) else paint(message, "red")
+
+
 def paint_title(title: str) -> str:
     """A screen title, in bold cyan."""
     return paint(title, "title")

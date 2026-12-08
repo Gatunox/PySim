@@ -5,7 +5,7 @@ import copy
 import math
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title
+from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_error
 from core.models import Card, CardType, CardEMVData
 from lib.emv_definitions import CARD_BRANDS
 from lib.validators import (
@@ -41,7 +41,7 @@ class CreateCardState(State):
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
         clear_screen(); print(f"Connection status: {paint_connection(context.get_connection_status())}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         hint_line_content = f"{action_hint}" if action_hint else ""
-        if self.error: second_to_last_line, last_line = hint_line_content, f"Error: {self.error}"
+        if self.error: second_to_last_line, last_line = hint_line_content, paint_error(f"Error: {self.error}")
         else: second_to_last_line, last_line = "", hint_line_content
         main_content_height = ui.rows - 2; main_content = []
         if title: main_content.extend([paint_title(title), ""])

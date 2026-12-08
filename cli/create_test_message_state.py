@@ -15,7 +15,7 @@ from lib.validators import (
 )
 from lib.log import get_logger, trace_calls
 from lib import subfields
-from lib.colors import paint, pad, paint_connection, paint_footer, paint_body, paint_title
+from lib.colors import paint, pad, paint_connection, paint_footer, paint_body, paint_title, paint_error
 from lib.tags import edit_tags, all_tags, fit_tag_lines
 from lib.exceptions import MessageGenerationError
 
@@ -59,7 +59,7 @@ class CreateTestMessageState(State):
         hint_line_content = f"{action_hint}" if action_hint else ""
         if self.error:
             second_to_last_line = hint_line_content
-            last_line = f"{self.error}"
+            last_line = paint_error(self.error)
         else:
             second_to_last_line = ""
             last_line = hint_line_content
