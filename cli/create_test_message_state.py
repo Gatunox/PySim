@@ -1,7 +1,6 @@
 import inspect
 import logging
 import math
-import textwrap
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
 from core.models import TestMessage, TestCaseValue, TestCaseValueType
@@ -28,6 +27,7 @@ class CreateTestMessageState(State):
     @trace_calls
     def __init__(self):
         self._reset_state()
+        self.copy_source = ""  # set by the test message list before a copy: the name of the message copied
 
     @trace_calls
     def __eq__(self, other):
@@ -123,10 +123,14 @@ class CreateTestMessageState(State):
                 "tags": list(context.active_work_in_progress.tags),
             }
             self.page = 1  # Start at name for copy
-        breadcrumb = "Delete Test Message" if self.is_deleting else ("Modify Test Message" if self.is_editing else "Create Test Message")
-        if self.is_editing:  # the path names the message being modified, as the list shows it
+        copy_source, self.copy_source = self.copy_source, ""
+        if self.is_deleting: breadcrumb = "Delete Test Message"
+        elif self.is_editing: breadcrumb = "Modify Test Message"
+        elif copy_source: breadcrumb = "Copy Test Message"
+        else: breadcrumb = "Create Test Message"
+        if self.is_deleting or self.is_editing or copy_source:  # the path names the message, as the list shows it
             template = next((t for t in context.message_template_manager.data if t.name == self.temp_data["template_name"]), None)
-            breadcrumb += f" > {template.message_format if template else 'Unknown'} - {template.mti if template else 'Unknown'} - {self.temp_data['name']}"
+            breadcrumb += f" > {template.message_format if template else 'Unknown'} - {template.mti if template else 'Unknown'} - {copy_source or self.temp_data['name']}"
         context.add_breadcrumbs_menu(breadcrumb)
         context.add_previous_state(self)
         request_to_exit = False
@@ -709,30 +713,28 @@ class CreateTestMessageState(State):
         return lines
 
     def _edit_tags(self, context):
-        """A screen to edit the test message's tags: type tags to add them, -TAG or -<number> to remove one."""
+        """A screen to edit the test message's tags: type tags to add them, -TAG to remove one, -1 the last one added."""
         self.error = ""
         while True:
             tags = self.temp_data["tags"]
-            keep = "\u00a0"  # keeps "1. NO PRESENCIAL" on one line when wrapping
-            numbered = "   ".join(f"{n}.{keep}{tag.replace(' ', keep)}" for n, tag in enumerate(tags, 1))
             room = ui.rows - 2 - 2  # under the title
-            body = ["  Tags of this test message:"]
-            body += [line.replace(keep, " ") for line in textwrap.wrap(numbered, ui.columns, initial_indent="    ", subsequent_indent="    ")] or ["    None"]
+            body = ["  Tags of this test message:", *fit_tag_lines("    ", tags, ui.columns, room - 3)]
             others = [tag for tag in all_tags(context.test_message_manager.data) if tag not in tags]
-            if others:  # in the lines left; the rest are summed up as +N tags, and /view lists them all
-                body = body[:room - 2] + ["", *fit_tag_lines("  Other tags in use: ", others, ui.columns, room - len(body[:room - 2]) - 1)]
-            body = body[:room]
-            hint = "Add: EMV, COMPRA   Remove: -EMV or -1   Remove all: -   All tags: /view"
-            choice = self._render_screen(context, f"Tags of '{self.temp_data['name']}'"[:ui.columns], body, ["Back"],
-                                         "Configure Tags", "Enter tags or command: ", action_hint=hint)
+            if others:  # in the lines left; the rest are summed up as +N tags, and /View-tags lists them all
+                body += ["", *fit_tag_lines("  Other tags in use: ", others, ui.columns, room - len(body) - 1)]
+            hint = "Action: /View-tags;  Add: tag[, other tag], Remove: -tag or -1(Last) or -(all)"
+            choice = self._render_screen(context, f"Tags of '{self.temp_data['name']}'"[:ui.columns], body[:room], ["Back"],
+                                         "Configure Tags", "Enter Tag[s] or action: ", action_hint=hint)
+            self.error = ""  # an error is shown once
             if choice.strip().lower() in ["b", "back", ""]:
-                self.error = ""
                 return
-            if choice.strip().lower() in ["/v", "/view"]:
+            if choice.strip().lower() == "/view-tags":
                 self._view_all_tags(context)
                 continue
+            if choice.strip().startswith("/"):
+                self.error = f"Error: Unknown action '{choice.strip()}'."
+                continue
             self.temp_data["tags"] = edit_tags(tags, choice)
-            self.error = ""
 
     @trace_calls
     def _page_confirm(self, context):

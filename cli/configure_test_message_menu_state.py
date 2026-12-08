@@ -274,6 +274,7 @@ class ConfigureTestMessageMenuState(State):
                             next_state = context.get_state('CreateTestMessageState')
                             next_state.is_editing = False
                             next_state.page = 1  # Start at name entry
+                            next_state.copy_source = selected_test_message.name  # named in the path
                             return next_state
                 elif command in ['d', 'delete']:
                     selected_test_message, index = self._get_item_from_list("Enter number of test message to delete: ", test_messages)
