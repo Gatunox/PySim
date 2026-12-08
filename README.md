@@ -237,7 +237,7 @@ The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows t
 | 1. Execute Tests | Pick a sequence, see its steps, choose the role (acquirer or issuer) and timeout, then run it with `R`, or `R <n>` to repeat it up to 10 times |
 | 2. Configure Messages/Tests | Banks, prefixes (BINs), keys (ZPKs), cards, message templates, test messages and test sequences |
 | 3. Connections | Connect as a client to a host, or listen as a server; add your own hosts under Configure |
-| 4. Settings | Screen size (15–50 rows, 80–200 columns), STAN, timeout, log level |
+| 4. Settings | Screen size (16–50 rows, 80–200 columns), STAN, timeout, log level |
 
 Sequences are named `group.subgroup.name`, and Execute browses them by group and subgroup.
 

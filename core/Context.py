@@ -5,7 +5,7 @@ import json
 import textwrap
 import os
 
-from cli.ui import ui
+from cli.ui import ui, PATH_LINES
 from pathlib import Path
 from typing import Type
 from datetime import date, datetime
@@ -315,8 +315,10 @@ class Context:
         self._fit_breadcrumbs()
 
     def _breadcrumb_lines(self) -> list[str]:
-        """The path, going on to the next lines when it does not fit in the screen's width."""
-        return textwrap.wrap(" > ".join(self.path), ui.columns, break_on_hyphens=False) or [""]
+        """The path, going on to the next lines when it does not fit in the screen's width; at least PATH_LINES
+        lines, the ones it does not use left blank, so screens keep their layout."""
+        lines = textwrap.wrap(" > ".join(self.path), ui.columns, break_on_hyphens=False)
+        return lines + [""] * (PATH_LINES - len(lines))
 
     def _fit_breadcrumbs(self):
         # every line the path takes beyond the first comes out of the screen's content, so the screen keeps its height

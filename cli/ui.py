@@ -2,14 +2,15 @@
 import json
 
 CONFIG_FILE = "data/config.json"
-MIN_ROWS, MAX_ROWS = 15, 50
+MIN_ROWS, MAX_ROWS = 16, 50
+PATH_LINES = 2  # every screen keeps two lines for the path; a shorter one leaves the second blank
 MIN_COLUMNS, MAX_COLUMNS = 80, 200
 
 
 class ScreenSize:
     def __init__(self):
         self.max_rows, self.columns = MIN_ROWS, MIN_COLUMNS  # the setting
-        self.header_extra_lines = 0  # lines the path takes beyond its first; the content area loses them
+        self.header_extra_lines = PATH_LINES - 1  # lines the path takes beyond its first; the content area loses them
         self.load()
 
     @property
@@ -23,7 +24,7 @@ class ScreenSize:
 
     def page_size(self, base: int) -> int:
         """Items per list page for a list that shows `base` items at the minimum height; extra rows add items."""
-        return base + self.rows - MIN_ROWS
+        return base + self.rows - (MIN_ROWS - (PATH_LINES - 1))
 
     def load(self):
         try:
