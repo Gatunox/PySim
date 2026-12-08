@@ -6,6 +6,7 @@ from .ui import ui, paginate_blocks
 from core.models import TestSequence
 from lib.log import get_logger, trace_calls
 from lib.sequence_runner import step_label
+from lib.colors import paint, pad
 from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags, fit_tag_lines, wrap_with_tags
 
 logger = get_logger(__name__)
@@ -45,7 +46,7 @@ class ConfigureSequenceMenuState(State):
             main_content.extend([title, ""])
         if body_top_right_text and body_content:
             first_line = body_content[0] if body_content else ""
-            padded_first_line = first_line.ljust(ui.columns - len(body_top_right_text)) + body_top_right_text
+            padded_first_line = pad(first_line, ui.columns - len(body_top_right_text)) + body_top_right_text
             main_content.append(padded_first_line)
             main_content.extend(body_content[1:])
         else:
@@ -454,7 +455,7 @@ class ConfigureSequenceMenuState(State):
             body.extend(pages[page])
             pagination_text = f"Page {page + 1}/{total_pages}" if total_pages > 1 else ""
             commands = ["< >" if total_pages > 1 else "", "[B]ack"]
-            choice = self._render_screen(context, f"Tags: {', '.join(tags)}", body, commands, "Find by Tags",
+            choice = self._render_screen(context, f"Tags: {paint(', '.join(tags), 'blue')}", body, commands, "Find by Tags",
                                          "Enter a number to view, an action, or command: ", body_top_right_text=pagination_text,
                                          action_hint="Actions: /tags (new search)")
             self.error = ""

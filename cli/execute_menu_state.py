@@ -19,6 +19,7 @@ from lib.iso_message import ISOMessage
 from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, APPROVE, WILDCARD_ROLES
 from lib import subfields
+from lib.colors import paint, paint_status, pad
 from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags, fit_tag_lines
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
@@ -67,7 +68,7 @@ class ExecuteMenuState(State):
             else: main_c.append(title)
             main_c.append("")
         if body_top_right_text and body_content:
-            first = body_content[0] if body_content else ""; padded_first = first.ljust(ui.columns - len(body_top_right_text)) + body_top_right_text
+            first = body_content[0] if body_content else ""; padded_first = pad(first, ui.columns - len(body_top_right_text)) + body_top_right_text
             main_c.append(padded_first); main_c.extend(body_content[1:])
         else:
             main_c.extend(body_content)
@@ -197,7 +198,7 @@ class ExecuteMenuState(State):
     @trace_calls
     def _phase_select_by_tags(self, context):
         sequences = sequences_with_tags(context.test_sequence_manager.data, context.test_message_manager.data, self.search_tags)
-        title = [f"Tags: {', '.join(self.search_tags)}", f"└─ {len(sequences)} sequence(s) found"]
+        title = [f"Tags: {paint(', '.join(self.search_tags), 'blue')}", f"└─ {len(sequences)} sequence(s) found"]
         choice = self._render_selection_list(context, title, [f"{s.name} ({len(s.steps)} steps)" for s in sequences],
                                              "Select Sequence", "Enter number or command: ", action_hint="Actions: /tags (new search)",
                                              tags=self._tags_of(context, sequences)).lower()
@@ -496,7 +497,7 @@ class ExecuteMenuState(State):
         for i, step in enumerate(steps_on_page, start=start_index):
             arrow = step_arrow(self.execution_role, step_mti(step, context.test_message_manager.data, context.message_template_manager.data))
             status = self.step_statuses.get(i); main_line = f"  #{i+1}. {arrow} {step}"
-            if status: main_line += f" ({status})"
+            if status: main_line += f" ({paint_status(status)})"
             body.append(main_line)
             
             if self.active_wait_index == i and execution_status == 'running':

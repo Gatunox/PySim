@@ -7,6 +7,7 @@ from core.models import TestMessage
 from core.types import TestCaseValueType
 from lib.log import get_logger, trace_calls
 from lib.definitions import get_definitions
+from lib.colors import paint_from, pad
 from lib.tags import parse_tags, all_tags, wrap_with_tags, fit_tag_lines
 
 logger = get_logger(__name__)
@@ -48,7 +49,7 @@ class ConfigureTestMessageMenuState(State):
         if title: main_content.extend([title, ""])
         if body_top_right_text and body_content:
             first_line = body_content[0] if body_content else ""
-            padded_first_line = first_line.ljust(ui.columns - len(body_top_right_text)) + body_top_right_text
+            padded_first_line = pad(first_line, ui.columns - len(body_top_right_text)) + body_top_right_text
             main_content.append(padded_first_line)
             main_content.extend(body_content[1:])
         else:
@@ -218,7 +219,7 @@ class ConfigureTestMessageMenuState(State):
             self.error = ""
             test_messages = sorted((t for t in context.test_message_manager.data if set(self.tag_filter) <= set(t.tags)), key=lambda t: t.name)
             heading = "Select Test Message" if selecting else "Manage Test Messages"
-            title = f"{heading} - Tags: {', '.join(self.tag_filter)}"[:ui.columns] if self.tag_filter else heading
+            title = paint_from(f"{heading} - Tags: {', '.join(self.tag_filter)}"[:ui.columns], len(f"{heading} - Tags: "), "blue") if self.tag_filter else heading
             pages = self._list_pages(context, test_messages)
             total_pages = len(pages)
             self.test_message_list_page = min(self.test_message_list_page, total_pages - 1)

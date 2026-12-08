@@ -2,6 +2,8 @@
 
 import textwrap
 
+from .colors import paint, paint_from
+
 
 def parse_tags(text: str) -> list[str]:
     """Tags from text separated by commas, upper case, without blanks or repeats: "compra, emv" -> ["COMPRA", "EMV"]."""
@@ -61,23 +63,44 @@ def wrap_with_tags(text: str, tags: list[str], width: int, indent: int, max_line
     """
     def wrap(shown: list[str]) -> list[str]:
         keep = "\u00a0"  # holds a tag's words together while wrapping
+        nonlocal tags_len
+        tags_len = len(f"[{', '.join(shown)}]")
         full = f"{text} [{', '.join(tag.replace(' ', keep) for tag in shown)}]" if shown else text
         lines = textwrap.wrap(full, width, subsequent_indent=" " * indent, break_on_hyphens=False) or [""]
         return [line.replace(keep, " ") for line in lines]
 
+    tags_len = 0
     lines, shown = wrap(tags), len(tags)
     while max_lines and len(lines) > max_lines and shown > 0:
         shown -= 1
         hidden = len(tags) - shown
         lines = wrap(tags[:shown] + [f"+{hidden} tag{'' if hidden == 1 else 's'}"])
-    return lines
+    return _paint_tags(lines, tags_len, indent) if tags else lines
+
+
+def _paint_tags(lines: list[str], tags_len: int, indent: int) -> list[str]:
+    """Paints blue the last `tags_len` characters of the text (the tags), which the lines hold in pieces."""
+    full = " ".join([lines[0]] + [line[indent:] for line in lines[1:]])  # the tags have single spaces only
+    tags_start = len(full) - tags_len
+    painted, offset = [], 0
+    for n, line in enumerate(lines):
+        piece = line if n == 0 else line[indent:]
+        start = full.index(piece, offset)
+        if start + len(piece) <= tags_start:
+            painted.append(line)
+        else:
+            cut = max(0, tags_start - start)
+            painted.append(paint_from(line, (0 if n == 0 else indent) + cut, "blue"))
+        offset = start + len(piece)
+    return painted
 
 
 def tag_lines(label: str, tags: list[str], width: int) -> list[str]:
     """`label` followed by the tags (or None), split into lines of at most `width`, aligned under the first tag."""
     keep = " "
     text = label + (", ".join(tag.replace(" ", keep) for tag in tags) or "None")
-    return [line.replace(keep, " ") for line in textwrap.wrap(text, width, subsequent_indent=" " * len(label), break_on_hyphens=False)]
+    lines = [line.replace(keep, " ") for line in textwrap.wrap(text, width, subsequent_indent=" " * len(label), break_on_hyphens=False)]
+    return [paint_from(line, len(label), "blue") for line in lines] if tags else lines
 
 
 def fit_tag_lines(label: str, tags: list[str], width: int, max_lines: int) -> list[str]:

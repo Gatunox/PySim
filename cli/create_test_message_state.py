@@ -15,6 +15,7 @@ from lib.validators import (
 )
 from lib.log import get_logger, trace_calls
 from lib import subfields
+from lib.colors import paint, pad
 from lib.tags import edit_tags, all_tags, fit_tag_lines
 from lib.exceptions import MessageGenerationError
 
@@ -68,7 +69,7 @@ class CreateTestMessageState(State):
             main_content.extend([title, ""])
         if body_top_right_text and body_content:
             first_line = body_content[0] if body_content else ""
-            padded_first_line = first_line.ljust(ui.columns - len(body_top_right_text)) + body_top_right_text
+            padded_first_line = pad(first_line, ui.columns - len(body_top_right_text)) + body_top_right_text
             main_content.append(padded_first_line)
             main_content.extend(body_content[1:])
         else:
@@ -678,7 +679,7 @@ class CreateTestMessageState(State):
         page = 0
         self.error = ""
         while True:
-            body = [f"  {len(tags)} tag(s) in use:"] + [f"    {tag}" for tag in tags[page * per_page:(page + 1) * per_page]]
+            body = [f"  {len(tags)} tag(s) in use:"] + [f"    {paint(tag, 'blue')}" for tag in tags[page * per_page:(page + 1) * per_page]]
             pagination_text = f"Page {page + 1}/{total_pages}" if total_pages > 1 else ""
             choice = self._render_screen(context, "All Tags in Use", body, ["< >" if total_pages > 1 else "", "Back"],
                                          "View Tags", "Enter command: ", body_top_right_text=pagination_text).strip().lower()
