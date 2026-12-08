@@ -404,6 +404,7 @@ class ConfigureSequenceMenuState(State):
                             next_state = context.get_state('CreateSequenceMenuState')
                             next_state.is_editing = False
                             next_state.page = 0  # Start at name entry for copy
+                            next_state.copy_source = selected_sequence.name  # named in the path; the copy keeps its steps
                             return next_state
                         elif action_word == 'delete':
                             context.active_work_in_progress = selected_sequence

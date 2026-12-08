@@ -317,7 +317,7 @@ class Context:
     def _breadcrumb_lines(self) -> list[str]:
         """The path, going on to the next lines when it does not fit in the screen's width; at least PATH_LINES
         lines, the ones it does not use left blank, so screens keep their layout."""
-        lines = textwrap.wrap(" > ".join(self.path), ui.columns, break_on_hyphens=False)
+        lines = textwrap.wrap(" ".join(f"> {label}" for label in self.path[1:]) or ">", ui.columns, break_on_hyphens=False)  # the root (PySim) shows as >
         return lines + [""] * (PATH_LINES - len(lines))
 
     def _fit_breadcrumbs(self):

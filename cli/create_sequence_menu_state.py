@@ -15,6 +15,7 @@ class CreateSequenceMenuState(State):
     @trace_calls
     def __init__(self):
         self._reset_state()
+        self.copy_source = ""  # set by the sequence list before a copy: the name of the sequence copied
 
     @trace_calls
     def __eq__(self, other):
@@ -73,9 +74,15 @@ class CreateSequenceMenuState(State):
             self.is_deleting = True
             self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps)}
             self.page = 2  # Start at confirmation for delete
-        breadcrumb = "Delete Test Sequence" if self.is_deleting else ("Modify Test Sequence" if self.is_editing else "Create Test Sequence")
-        if self.is_editing or self.is_deleting:  # the path names the sequence
-            breadcrumb += f" > {self.temp_data['name']}"
+        copy_source, self.copy_source = self.copy_source, ""
+        if copy_source and not (self.is_editing or self.is_deleting):  # a copy starts from the copied sequence's name and steps
+            self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps)}
+        if self.is_deleting: breadcrumb = "Delete Test Sequence"
+        elif self.is_editing: breadcrumb = "Modify Test Sequence"
+        elif copy_source: breadcrumb = "Copy Test Sequence"
+        else: breadcrumb = "Create Test Sequence"
+        if self.is_editing or self.is_deleting or copy_source:  # the path names the sequence
+            breadcrumb += f" > {copy_source or self.temp_data['name']}"
         context.add_breadcrumbs_menu(breadcrumb)
         context.add_previous_state(self)
         request_to_exit = False
