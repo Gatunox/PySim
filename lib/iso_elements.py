@@ -86,9 +86,10 @@ class ISODataElement(Element):
 
     @trace_calls
     def _validate_length(self):
-        if self.length_type == "fixed" and len(self.value) != self.length:
+        length = self.length // 4 if self.data_type == "b" and self.length_type == "fixed" else self.length  # bits, as hex digits
+        if self.length_type == "fixed" and len(self.value) != length:
             short = "Element has an invalid length."
-            full = f"DE-{self.number} ({self.name}) requires fixed length {self.length}, but got length {len(self.value)} for value '{self.value}'"
+            full = f"DE-{self.number} ({self.name}) requires fixed length {length}, but got length {len(self.value)} for value '{self.value}'"
             raise MessageGenerationError(short, full, self.number, self.name)
         if self.length_type != "fixed" and len(self.value) > self.length:
             short = "Element value is too long."

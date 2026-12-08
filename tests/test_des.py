@@ -23,6 +23,15 @@ class TestDes(unittest.TestCase):
         self.assertEqual(crypto.calculate_pin_block_format_0("1111", "471234525678901234", "0123456789ABCDEFFEDCBA9876543210"),
                          "D0FCA59E3AAA6D7F")
 
+    def test_pin_block_length_is_one_hex_digit(self):
+        key = bytes.fromhex("0123456789ABCDEFFEDCBA9876543210")
+        block = bytes.fromhex(crypto.calculate_pin_block_format_0("123456789012", "4712345256789012", key.hex()))
+        # undo 3DES (EDE with K1, K2, K1) and the PAN field: the PIN field starts 0C for 12 digits
+        k1, k2 = key[:8], key[8:]
+        clear = des.decrypt(k1, des.encrypt(k2, des.decrypt(k1, block)))
+        pin_field = bytes(a ^ b for a, b in zip(clear, bytes.fromhex("0000234525678901")))
+        self.assertEqual(pin_field.hex().upper(), "0C123456789012FF")
+
 
 if __name__ == "__main__":
     unittest.main()

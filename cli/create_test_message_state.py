@@ -310,6 +310,7 @@ class CreateTestMessageState(State):
         defs = get_definitions(template.message_format)
         title = f"Configure DE-{de_num} - {defs.iso_data_element_definitions.get(de_num, ['Unknown'])[0]}"
         de_name, data_type, length_type, max_length = defs.iso_data_element_definitions.get(de_num, ["Unknown", "ans", "fixed", 0])
+        if data_type == "b" and length_type == "fixed": max_length //= 4  # bits, typed as hex digits
         format_display = defs.iso_data_element_data_types.get(data_type, data_type)
         length_display = f"{length_type} ({max_length})" if length_type != "fixed" else f"fixed ({max_length})"
         allowed_types = defs.value_type_permissions(de_num)
@@ -569,6 +570,8 @@ class CreateTestMessageState(State):
                         self.temp_data["element_values"][card_de_num] = TestCaseValue(value_type=TestCaseValueType.FROM_CARD, value=str(value))
                 if 55 in template.required_elements and card.emv_data.aid:  # chip data is built when the message is sent
                     self.temp_data["element_values"][55] = TestCaseValue(value_type=TestCaseValueType.CALCULATED)
+                if 52 in template.required_elements and card.pin:  # so is the PIN block
+                    self.temp_data["element_values"][52] = TestCaseValue(value_type=TestCaseValueType.CALCULATED)
                 return pan_value
             self.error = f"Error: Invalid number."
         except ValueError:

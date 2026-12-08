@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from core.models import TestMessage, TestCaseValue, TestCaseValueType, SubfieldLayout
 from .definitions import ISO, get_definitions
 from . import emv
+from .crypto import calculate_pin_block_format_0
 from . import subfields
 from .iso_elements import ISOElementFactory
 from .iso_message import ISOMessage
@@ -16,13 +17,14 @@ logger = logging.getLogger(__name__)
 class MessageGenerator:
     @trace_calls
     def __init__(self, previous_request: ISOMessage = None, previous_response: ISOMessage = None,
-                 subfield_layouts: dict[int, SubfieldLayout] = None, card=None, definitions=None):
+                 subfield_layouts: dict[int, SubfieldLayout] = None, card=None, definitions=None, zpk_for=None):
         self.definitions = definitions or ISO  # the network's definitions; ISO's by default
         self.element_factory = ISOElementFactory(self.definitions)
         self.previous_request_elements = previous_request.elements if previous_request else {}
         self.previous_response_elements = previous_response.elements if previous_response else {}
         self.subfield_layouts = subfield_layouts or {}
         self.card = card
+        self.zpk_for = zpk_for or (lambda pan: None)  # the ZPK of a PAN's bank, for DE-52
 
     @staticmethod
     def _find_template(context, test_message: TestMessage):
@@ -39,7 +41,7 @@ class MessageGenerator:
         definitions = get_definitions(template.message_format)
         layouts = subfields.layouts_for_test_message(test_message, definitions)
         card = cls._find_card(context, test_message)
-        message = cls(subfield_layouts=layouts, card=card, definitions=definitions).generate(test_message, context.get_next_stan(), template.mti)
+        message = cls(subfield_layouts=layouts, card=card, definitions=definitions, zpk_for=cls._zpk_finder(context)).generate(test_message, context.get_next_stan(), template.mti)
         if 55 in message.elements and card:  # the chip counts every cryptogram it generates
             card.emv_data.atc = emv.next_atc(card.emv_data.atc)
             context.card_manager.save()
@@ -60,7 +62,12 @@ class MessageGenerator:
         layouts = subfields.layouts_for_test_message(test_message, definitions)
         card = cls._find_card(context, test_message)
         return cls(previous_request=previous_request, subfield_layouts=layouts, card=card,
-                   definitions=definitions).generate(test_message, stan, template.mti)
+                   definitions=definitions, zpk_for=cls._zpk_finder(context)).generate(test_message, stan, template.mti)
+
+    @staticmethod
+    def _zpk_finder(context):
+        return lambda pan: zpk_for_pan(pan, getattr(getattr(context, "prefix_manager", None), "data", []),
+                                       getattr(getattr(context, "key_manager", None), "data", []))
 
     @staticmethod
     def _find_card(context, test_message: TestMessage):
@@ -73,15 +80,32 @@ class MessageGenerator:
         iso_message = ISOMessage(mti=template_mti, definitions=self.definitions)
 
         for de_num, tcv in step.element_values.items():
-            if de_num == 55 and tcv.value_type == TestCaseValueType.CALCULATED: continue  # signs the other elements, so it goes last
+            if de_num in (52, 55) and tcv.value_type == TestCaseValueType.CALCULATED: continue  # built from the other elements, last
             final_value_str = self._resolve_value(de_num, tcv, stan)
             iso_element = self.element_factory.get_element(number=de_num, value=final_value_str)
             iso_message.add_data_element(iso_element)
 
+        tcv = step.element_values.get(52)
+        if tcv and tcv.value_type == TestCaseValueType.CALCULATED:
+            iso_message.add_data_element(self.element_factory.get_element(number=52, value=self._pin_block(iso_message)))
         tcv = step.element_values.get(55)
         if tcv and tcv.value_type == TestCaseValueType.CALCULATED and (emv_data := self._emv_data(iso_message)):
             iso_message.add_data_element(self.element_factory.get_element(number=55, value=emv_data))
         return iso_message
+
+    def _pin_block(self, iso_message: ISOMessage) -> str:
+        """DE-52: the card's PIN in an ISO format 0 PIN block, encrypted under the ZPK of the bank whose BIN the PAN has."""
+        if not self.card or not self.card.pin:
+            raise MessageGenerationError("No PIN for DE-52", "DE-52 is CALCULATED, but the test message has no card with a PIN.", 52)
+        pan = iso_message.elements[2].value if 2 in iso_message.elements else self.card.pan
+        zpk = self.zpk_for(pan)
+        if not zpk:
+            raise MessageGenerationError("No ZPK for DE-52", f"DE-52: no ZPK for PAN {pan[:6]}...: add its BIN to a prefix (FIID), "
+                                                             "and a ZPK for that FIID in Keys.", 52)
+        try:
+            return calculate_pin_block_format_0(self.card.pin, pan, zpk)
+        except ValueError as e:
+            raise MessageGenerationError("PIN block failed for DE-52", f"DE-52: {e}", 52)
 
     def _emv_data(self, iso_message: ISOMessage) -> str | None:
         """DE-55 with an ARQC for chip transactions; None (DE-55 left out) when DE-22 is not a chip entry mode."""
@@ -165,3 +189,12 @@ class MessageGenerator:
         short = f"Unsupported calculation for DE-{de_num}"
         full = f"Dynamic calculation for DE-{de_num} is not implemented in _get_calculated_value."
         raise MessageGenerationError(short, full)
+
+def zpk_for_pan(pan: str, prefixes: list, keys: list) -> str | None:
+    """The ZPK for a PAN: the FIID of the longest BIN the PAN starts with, then that FIID's latest ZPK."""
+    matches = [(len(b.digits), p.fiid) for p in prefixes for b in p.bins if pan.startswith(b.digits)]
+    if not matches:
+        return None
+    fiid = max(matches)[1]
+    zpks = next((k.zpks for k in keys if k.fiid == fiid), [])
+    return zpks[-1].digits if zpks else None

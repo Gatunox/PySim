@@ -250,8 +250,7 @@ CARD_DE_MAP = {
     40: "service_code",
     45: "track1_data",
     36: "track3_data",
-    52: "pin",
-}
+}  # DE-52 is not copied from the card: the PIN goes out as a PIN block (CALCULATED, lib/message_generator.py)
 
 # This new dictionary defines which generation types are allowed for each DE.
 # This replaces the old __bitmap_value_type_table and __set_value_type logic.
@@ -272,6 +271,7 @@ iso_element_value_type_permissions = {
     17: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.CALCULATED], # Capture date'
     35: [TestCaseValueType.FIXED, TestCaseValueType.COPY], # Track 2 data'
     48: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.SUBFIELDS], # Additional data (private)
+    52: [TestCaseValueType.FIXED, TestCaseValueType.CALCULATED], # PIN data: CALCULATED encrypts the card's PIN under the ZPK
     55: [TestCaseValueType.FIXED, TestCaseValueType.CALCULATED], # ICC data: CALCULATED builds the ARQC from the card
     63: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.SUBFIELDS], # Reserved (private)
     126: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.SUBFIELDS], # Reserved for private use

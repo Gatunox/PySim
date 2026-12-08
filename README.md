@@ -74,7 +74,7 @@ What each item needs first:
 ```
 Bank ---------> Prefixes (BINs), Keys (ZPKs)       (by the bank's FIID)
 Template -----> Test message ---> Sequence
-Card ---------^                                    (optional: fills DE-2, 14, 35... and DE-55)
+Card ---------^                                    (optional: fills DE-2, 14, 35... and DE-52, 55)
 ```
 
 The repository already has one of each, so you can copy an existing item with `/copy` and change it instead of starting from scratch.
@@ -89,7 +89,7 @@ The repository already has one of each, so you can copy an existing item with `/
 
 ### 3. Keys (ZPKs)
 
-**3. Keys (ZPKs).** Choose a bank's FIID and enter a 32-hex-character ZPK. The screen shows its KCV, so you can check it against the one you were given. It also warns you if the key is really single DES (both halves equal).
+**3. Keys (ZPKs).** Choose a bank's FIID and enter a 32-hex-character ZPK. DE-52 is encrypted with the last one added for the FIID. The screen shows its KCV, so you can check it against the one you were given. It also warns you if the key is really single DES (both halves equal).
 
 ### 4. Cards
 
@@ -138,14 +138,15 @@ In each DE's screen, `/Content` chooses where the value comes from. A DE only of
 | Content | The value is | Typical DEs |
 |---|---|---|
 | `FIXED` | what you type, checked against the DE's type and length | 3, 4, 18, 22, 41, 49 |
-| `CALCULATED` | worked out when the message is sent | 7 (date/time), 11 (STAN), 12, 13, 55 (EMV) |
+| `CALCULATED` | worked out when the message is sent | 7 (date/time), 11 (STAN), 12, 13, 52 (PIN block), 55 (EMV) |
 | `COPY` | taken from the request; for response test messages | 2, 3, 4, 11, 37, 41 |
 | `INCREMENT` | the request's value plus one | |
 | `RANDOM` | a random number of the DE's length | 37 |
-| `CARD` | from the card picked for DE-2 | 2, 14, 35, 40, 45, 36, 52 |
+| `CARD` | from the card picked for DE-2 | 2, 14, 35, 40, 45, 36 |
 | `SUBFIELDS` | built from subfields; DE-48, DE-63 and DE-126 only | 48, 63, 126 |
 
-- **CARD:** choosing a card for DE-2 (`/Select`) fills every card DE the template has. If the template has DE-55 and the card is a chip card, DE-55 is set to `CALCULATED`.
+- **CARD:** choosing a card for DE-2 (`/Select`) fills every card DE the template has. If the template has DE-55 and the card is a chip card, DE-55 is set to `CALCULATED`, and if it has DE-52 and the card has a PIN, so is DE-52.
+- **DE-52 (PIN block):** `CALCULATED` puts the card's PIN in an ISO format 0 PIN block, encrypted under a ZPK. The ZPK is found from the PAN: the prefix with the longest BIN the PAN starts with gives the FIID, and that FIID's last ZPK added in Keys is used. A card without a PIN, or a PAN with no BIN or ZPK, stops the step with an error that says which one is missing. As `FIXED`, DE-52 takes 16 hex digits.
 - **SUBFIELDS:** `/Layout` picks one of the layouts declared for that DE in the network's definitions, then `/Subfields` (or `/sf`) fills each subfield.
 
 For a **response** test message, the values are what you expect to receive. When a sequence runs, `FIXED`, `CARD`, `COPY`, `INCREMENT` and `SUBFIELDS` values are compared one by one. `CALCULATED` and `RANDOM` values are only checked to be there.
@@ -243,7 +244,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
   - `VISA`: VTS, with a 22-byte header, packed BCD and binary lengths.
 - **Test messages** say how each DE is filled:
   - `FIXED`: a set value.
-  - `CALCULATED`: worked out when the message is sent (date and time, STAN, DE-55).
+  - `CALCULATED`: worked out when the message is sent (date and time, STAN, DE-52 PIN block, DE-55).
   - `COPY`: taken from the request.
   - `INCREMENT`: the request's value plus one.
   - `RANDOM`: a random value.

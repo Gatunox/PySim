@@ -99,7 +99,7 @@ class MessageFormat:
         _, data_type, length_type, length = definition
         encoding = self._encoding(data_type)
         if length_type == "fixed":
-            count = length // 8 if encoding == "binary" else length
+            count = length // 8 if encoding == "binary" else length // 4 if data_type == "b" else length  # 'b' lengths are bits
         elif self.length_prefix == "binary":
             count = reader.take(1)[0]
         else:

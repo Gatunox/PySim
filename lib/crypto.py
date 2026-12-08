@@ -21,8 +21,7 @@ def calculate_pin_block_format_0(pin: str, pan: str, zpk_hex: str) -> str:
     if len(zpk_hex) != 32:
         raise ValueError("ZPK must be a 16-byte (32 hex chars) key.")
 
-    pin_len_str = str(len(pin))
-    pin_field_str = "0" + pin_len_str + pin
+    pin_field_str = f"0{len(pin):X}" + pin  # the length is one hex digit: 12 is 'C'
     pin_field_padded = pin_field_str.ljust(16, 'F')
     pin_block_bytes = unhexlify(pin_field_padded)
 
