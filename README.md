@@ -187,7 +187,7 @@ Then **1. Connect** with it. Only one connection is open at a time, and the top 
   - **Issuer** waits for each request, checks it against the request step, and answers with the response step, filling `COPY` values from the request it received. If there is no response step, it echoes the request with DE-39 `00`.
 - **Timeout** (`/timeout`): how long to wait for each response: default (30 s), custom, or none.
 
-Steps are numbered `#1`, `#2`… `R` runs it, and `R <n>` runs it `n` times (up to 10). Each step ends as:
+Steps are numbered `#1`, `#2`… `R` runs it, and `R <n>` runs it `n` times (up to 10). If you are not connected yet, `C` opens Connect and comes back to the same sequence. Each step ends as:
 
 - **Pass:** everything matches.
 - **Warning:** DEs are missing or extra, but none differs.

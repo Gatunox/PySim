@@ -37,6 +37,7 @@ class ExecuteMenuState(State):
     @trace_calls
     def __init__(self):
         self._reset_state()
+        self.resume = False  # set before opening Connect, to come back to the same sequence
 
     @trace_calls
     def __eq__(self, other): return isinstance(other, ExecuteMenuState)
@@ -84,7 +85,9 @@ class ExecuteMenuState(State):
 
     @trace_calls
     def handle_input(self, context):
-        breadcrumb = "Execute Tests"; context.add_breadcrumbs_menu(breadcrumb); context.add_previous_state(self); self._reset_state()
+        breadcrumb = "Execute Tests"; context.add_breadcrumbs_menu(breadcrumb); context.add_previous_state(self)
+        if not self.resume: self._reset_state()
+        self.resume = False
         while True:
             context.process_network_events()
             if self.phase == 0: self._phase_select_group(context)
@@ -93,6 +96,9 @@ class ExecuteMenuState(State):
             elif self.phase == 3: self._phase_configure_run(context)
             elif self.phase == 4: self._phase_execute(context); return context.back_to_previous_state()
             elif self.phase == 5: self._phase_select_by_tags(context)
+            elif self.phase == 6:  # Connect, then back to the same sequence
+                self.phase = 3; self.resume = True; self.error = ""
+                return context.get_state('SelectConnectionMenuState', action='connect')
             else: return context.back_to_previous_state()
 
     def _render_selection_list(self, context, title, items, page_info_text, prompt_text, action_hint=None, tags=None):
@@ -203,7 +209,8 @@ class ExecuteMenuState(State):
             tm = next((t for t in context.test_message_manager.data if t.name == name), None)
             body.append(f"    #{i+1}. {name} ({self._mti_for(context, tm) or 'not found'})"[:ui.columns])
         nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
-        cmds = ["[R]un Sequence", nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
+        can_connect = not context.is_connected() and not context.simulator
+        cmds = ["[R]un Sequence", "[C]onnect" if can_connect else None, nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
         hint = f"Actions: /role /timeout;  Run: R [times], up to {MAX_REPETITIONS} (R alone runs once)"
         choice = self._render_screen(context, None, body, cmds, page_info, prompt, action_hint=hint).lower()
         if choice == 'b': self.phase = 5 if self.search_tags else 2; self.step_list_page = 0; return
@@ -216,8 +223,9 @@ class ExecuteMenuState(State):
             self.repetitions = int(words[1]) if len(words) == 2 else 1
             if context.is_connected(): self.phase = 4
             elif context.simulator: self.error = "No client connected yet. Wait for it to connect, then run again."
-            else: self.error = "Not connected. Connect first from the Connections menu."
+            else: self.error = "Not connected. Press C to connect."
             return
+        if choice in ('c', 'connect') and can_connect: self.phase = 6; return
         if choice in ('/r', '/role'): self.execution_role = 'issuer' if self.execution_role == 'acquirer' else 'acquirer'
         elif choice in ('/t', '/timeout'): self._configure_timeout(context)
         else: self.error = "Invalid choice."
