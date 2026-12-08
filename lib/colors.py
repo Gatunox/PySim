@@ -9,8 +9,9 @@ import re
 import sys
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "title": "1;36", "arrow": "1;32", "step": "1;97"}
+CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "gray": "90", "title": "1;36", "arrow": "1;32", "step": "1;97"}
 STATUS_COLORS = {"Pass": "green", "Warning": "yellow", "Fail": "red"}
+STATE_COLORS = {"Pending": "gray", "Skipped": "gray", "Sent": "cyan", "Waiting": "cyan", "Cancelled": "yellow", "Failed": "red"}
 
 
 def enabled() -> bool:
@@ -27,9 +28,11 @@ def paint_from(line: str, start: int, color: str) -> str:
 
 
 def paint_status(status: str) -> str:
-    """A step status with its result painted: Pass green, Warning yellow, Fail and 'Failed: ...' red."""
-    if status.startswith("Failed"):
-        return paint(status, "red")
+    """A step status, painted: Pending and Skipped gray, Sent and Waiting cyan, Cancelled yellow, Failed red;
+    in 'Received - X' only the result: Pass green, Warning yellow, Fail red."""
+    for state, color in STATE_COLORS.items():
+        if status.startswith(state):
+            return paint(status, color)
     return re.sub(r"\b(Pass|Warning|Fail)\b", lambda m: paint(m.group(1), STATUS_COLORS[m.group(1)]), status)
 
 

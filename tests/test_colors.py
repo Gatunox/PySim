@@ -15,7 +15,11 @@ class TestColors(unittest.TestCase):
         self.assertEqual(paint_status("Received - Warning"), "Received - \x1b[33mWarning\x1b[0m")
         self.assertEqual(paint_status("Received - Fail"), "Received - \x1b[31mFail\x1b[0m")
         self.assertEqual(paint_status("Failed: Timeout"), "\x1b[31mFailed: Timeout\x1b[0m")
-        self.assertEqual(paint_status("Sent"), "Sent")
+        self.assertEqual(paint_status("Sent"), "\x1b[36mSent\x1b[0m")
+        self.assertEqual(paint_status("Waiting"), "\x1b[36mWaiting\x1b[0m")
+        self.assertEqual(paint_status("Pending"), "\x1b[90mPending\x1b[0m")
+        self.assertEqual(paint_status("Skipped: issuer only"), "\x1b[90mSkipped: issuer only\x1b[0m")
+        self.assertEqual(paint_status("Cancelled"), "\x1b[33mCancelled\x1b[0m")
 
     def test_pad_ignores_color_codes(self, _):
         line = pad(paint_status("Received - Pass"), 20)

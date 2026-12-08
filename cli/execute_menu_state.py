@@ -509,6 +509,6 @@ class ExecuteMenuState(State):
                 if self.wait_timeout is not None and self.wait_start_time is not None:
                     if (remaining := self.wait_timeout - (time.time() - self.wait_start_time)) >= 0:
                         remaining_time_str = f" {math.ceil(remaining)}s"
-                body.append(f"   └─({wait_text}{remaining_time_str})")
+                body.append(f"   └─({paint(wait_text + remaining_time_str, 'cyan')})")
                 
         return self._render_screen(context, None, body, commands, "Execution", prompt, action_hint=final_action_hint, block_for_input=block_for_input)
