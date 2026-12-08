@@ -161,7 +161,7 @@ The **role** belongs to the sequence, because it decides who sends first:
 - **Acquirer** sends the requests and receives the responses.
 - **Issuer** receives the requests and sends the responses.
 
-PySim pairs the steps by their MTI, and each step shows `→` when PySim sends it and `←` when it receives it:
+PySim pairs the steps by their MTI, and each step shows `←` when PySim sends it (the arrow leaves the message) and `→` when it receives it (the arrow points at the message):
 
 - a request (`0100`, `0200`, `0400`, ...) followed by a response (`0110`, `0210`, `0410`, ...) is one exchange. The acquirer sends the request, then waits for the response and checks it. The issuer waits for the request, checks it, and answers with the response, filling `COPY` values from the request it received;
 - a request with no response after it runs alone, with no wait: the acquirer sends it and goes on at once, so three `0200` in a row go out one right after the other. The issuer checks it and sends no answer;
@@ -228,7 +228,7 @@ The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows t
   - From a card: PAN, track 2, expiry and so on.
   - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
 - **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and both test messages and sequences can be filtered by them.
-- **Colors.** Tags show in blue; step results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); screen titles in bold cyan; option numbers (`1.`), commands (`[B]ack`, `[R]un Sequence`) and `/actions` in yellow; the step arrows `→` (sent) in magenta and `←` (received) in light cyan. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
+- **Colors.** Tags show in blue; step results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); screen titles in bold cyan; option numbers (`1.`), commands (`[B]ack`, `[R]un Sequence`) and `/actions` in yellow; the step arrows `←` (sent) and `→` (received) in bold green, and step names in Execute in magenta. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
 - **Test sequences** chain test messages into request/response exchanges:
   - Responses are checked against what was expected: Pass, Warning (missing or extra DEs) or Fail (different MTI or values).
   - A sequence can be run up to 10 times in a row.

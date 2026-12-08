@@ -19,7 +19,7 @@ from lib.iso_message import ISOMessage
 from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, APPROVE, WILDCARD_ROLES
 from lib import subfields
-from lib.colors import paint, paint_status, pad, paint_arrow, paint_connection, paint_footer, paint_body, paint_title
+from lib.colors import paint, paint_status, pad, paint_arrow, paint_span, paint_connection, paint_footer, paint_body, paint_title
 from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags, fit_tag_lines
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
@@ -223,7 +223,9 @@ class ExecuteMenuState(State):
         start = self.step_list_page * per_page
         for i, name in enumerate(steps[start:start + per_page], start=start):
             label = step_label(name, self.execution_role, context.test_message_manager.data, context.message_template_manager.data)
-            body.append(paint_arrow(f"    #{i+1}. {label}"[:ui.columns]))
+            line = f"    #{i+1}. {label}"[:ui.columns]
+            name_at = len(f"    #{i+1}. ") + 2  # after the arrow
+            body.append(paint_arrow(paint_span(line, name_at, name_at + len(name), "magenta")))
         nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
         can_connect = not context.is_connected() and not context.simulator
         cmds = ["[R]un Sequence", "[C]onnect" if can_connect else None, nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
@@ -496,7 +498,7 @@ class ExecuteMenuState(State):
         steps_on_page = steps[start_index : start_index + ui.page_size(EXECUTION_STEPS_PER_PAGE)]
         for i, step in enumerate(steps_on_page, start=start_index):
             arrow = step_arrow(self.execution_role, step_mti(step, context.test_message_manager.data, context.message_template_manager.data))
-            status = self.step_statuses.get(i); main_line = f"  #{i+1}. {arrow} {step}"
+            status = self.step_statuses.get(i); main_line = f"  #{i+1}. {arrow} {paint(step, 'magenta')}"
             main_line = paint_arrow(main_line)
             if status: main_line += f" ({paint_status(status)})"
             body.append(main_line)

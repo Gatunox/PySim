@@ -47,8 +47,8 @@ class TestWildcardsAndDirection(unittest.TestCase):
                          [("single", 0, None), ("single", 1, None), ("single", 2, None)])
 
     def test_arrow_follows_role_and_mti(self):
-        self.assertEqual([step_arrow("acquirer", m) for m in ("0200", "0210", ANY_RESPONSE)], ["→", "←", "←"])
-        self.assertEqual([step_arrow("issuer", m) for m in ("0200", "0210", APPROVE, DECLINE)], ["←", "→", "→", "→"])
+        self.assertEqual([step_arrow("acquirer", m) for m in ("0200", "0210", ANY_RESPONSE)], ["←", "→", "→"])
+        self.assertEqual([step_arrow("issuer", m) for m in ("0200", "0210", APPROVE, DECLINE)], ["→", "←", "←", "←"])
         self.assertEqual(step_arrow("acquirer", None), " ")
 
     def test_step_mti(self):

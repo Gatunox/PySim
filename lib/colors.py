@@ -9,7 +9,7 @@ import re
 import sys
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "title": "1;36"}
+CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "title": "1;36", "arrow": "1;32"}
 STATUS_COLORS = {"Pass": "green", "Warning": "yellow", "Fail": "red"}
 
 
@@ -61,8 +61,14 @@ def paint_body(lines: list[str]) -> list[str]:
 
 
 def paint_arrow(line: str) -> str:
-    """The step direction in a line: → (PySim sends) magenta, ← (PySim receives) light cyan."""
-    return re.sub("[→←]", lambda m: paint(m.group(0), "magenta" if m.group(0) == "→" else "light cyan"), line, count=1)
+    """The step direction in a line (← sent, → received), in bold green."""
+    return re.sub("[→←]", lambda m: paint(m.group(0), "arrow"), line, count=1)
+
+
+def paint_span(line: str, start: int, end: int, color: str) -> str:
+    """The line with line[start:end] painted (cut to the line's length)."""
+    end = min(end, len(line))
+    return line if start >= end else line[:start] + paint(line[start:end], color) + line[end:]
 
 
 def visible_len(text: str) -> int:

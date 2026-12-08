@@ -2,7 +2,7 @@ import unittest
 from unittest import mock
 
 from lib import colors
-from lib.colors import ANSI, pad, paint_body, paint_arrow, paint_connection, paint_footer, paint_status, paint_title, visible_len
+from lib.colors import ANSI, pad, paint_body, paint_arrow, paint_connection, paint_footer, paint_status, paint_title, paint_span, visible_len
 from lib.tags import fit_tag_lines, wrap_with_tags
 
 TAGS = ["CASHBACK", "COMPRA", "CONTACTLESS", "CUOTAS SIN INTERES", "EMV", "INTERNACIONAL", "NO PRESENCIAL"]
@@ -46,8 +46,12 @@ class TestScreenColors(unittest.TestCase):
         self.assertEqual(paint_connection("[Errno 61] Connection refused"), "\x1b[31m[Errno 61] Connection refused\x1b[0m")
 
     def test_arrows(self, _):
-        self.assertEqual(paint_arrow("  #1. → buy (0200)"), "  #1. \x1b[35m→\x1b[0m buy (0200)")
-        self.assertEqual(paint_arrow("  #2. ← * Any response"), "  #2. \x1b[96m←\x1b[0m * Any response")
+        self.assertEqual(paint_arrow("  #1. ← buy (0200)"), "  #1. \x1b[1;32m←\x1b[0m buy (0200)")
+        self.assertEqual(paint_arrow("  #2. → * Any response"), "  #2. \x1b[1;32m→\x1b[0m * Any response")
+
+    def test_span(self, _):
+        self.assertEqual(paint_span("  #1. ← buy (0200)", 8, 11, "magenta"), "  #1. ← \x1b[35mbuy\x1b[0m (0200)")
+        self.assertEqual(paint_span("  #1. ← bu", 8, 11, "magenta"), "  #1. ← \x1b[35mbu\x1b[0m")
         self.assertEqual(paint_arrow("  #3.   missing (not found)"), "  #3.   missing (not found)")
 
     def test_footer_commands(self, _):

@@ -35,14 +35,15 @@ def step_mti(step: str, test_messages, templates) -> str | None:
 
 
 def step_arrow(role: str, mti: str | None) -> str:
-    """'→' for a step PySim sends, '←' for one it receives, ' ' when unknown: the acquirer sends requests, the issuer responses."""
+    """'←' for a step PySim sends (leaving the message), '→' for one it receives (pointing at the message), ' ' when
+    unknown: the acquirer sends requests, the issuer responses."""
     if not mti:
         return " "
-    return "←" if is_response_step(mti) == (role == "acquirer") else "→"
+    return "→" if is_response_step(mti) == (role == "acquirer") else "←"
 
 
 def step_label(step: str, role: str, test_messages, templates) -> str:
-    """A step as lists show it: '→ purchase (0200)', '← * Any response'."""
+    """A step as lists show it: '← purchase (0200)', '→ * Any response'."""
     mti = step_mti(step, test_messages, templates)
     if step in WILDCARD_ROLES:
         return f"{step_arrow(role, mti)} {step}"
