@@ -1,8 +1,8 @@
 # file: cli/settings_menu_state.py
 
-from .State import State, clear_screen_full as clear_screen
+from .State import State, draw_screen
 from .ui import ui, MIN_ROWS, MAX_ROWS, MIN_COLUMNS, MAX_COLUMNS
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_message
+from lib.colors import paint_title
 from lib.log import get_logger, trace_calls
 import json
 import logging
@@ -26,23 +26,8 @@ class SettingsMenuState(State):
 
     @trace_calls
     def _render_screen(self, context, body_content, commands, page_info, prompt, hint=""):
-        clear_screen()
-        print(f"Connection status: {paint_connection(context.get_connection_status())}\n")
-        print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
-        content_area_height = ui.rows - 2
-        full_body = []; full_body.extend(body_content)
-        padding = content_area_height - len(full_body)
-        if padding > 0: full_body.extend([""] * padding)
-        full_body = full_body[:content_area_height]
-        print("\n".join(paint_body(full_body)))
-        print(hint)
-        print(paint_message(self.error, ui.columns) if self.error else "")
-        print("-" * ui.columns)
-        command_str = " | ".join(filter(None, commands))
-        footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
-        print(paint_footer(footer_line))
+        draw_screen(context, body_content, hint=hint, message=self.error, commands=commands, page_info=page_info)
         return input(f"{prompt}").strip().lower()
-
     @trace_calls
     def handle_input(self, context):
         context.add_breadcrumbs_menu("Settings")

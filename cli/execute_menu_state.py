@@ -10,7 +10,7 @@ try:
 except ImportError:
     msvcrt = None
 
-from .State import State, clear_screen_full as clear_screen
+from .State import State, draw_screen
 from .ui import ui, paginate_blocks
 from core.models import TestMessage
 from lib.message_generator import MessageGenerator
@@ -19,7 +19,7 @@ from lib.iso_message import ISOMessage
 from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, APPROVE, WILDCARD_ROLES
 from lib import subfields
-from lib.colors import paint, paint_status, pad, paint_arrow, paint_span, paint_connection, paint_footer, paint_body, paint_title, paint_message
+from lib.colors import paint, paint_status, pad, paint_arrow, paint_span, paint_title
 from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags, fit_tag_lines
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
@@ -57,32 +57,12 @@ class ExecuteMenuState(State):
         self.repetitions = 1; self.current_run = 0; self.run_statuses = []
 
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None, block_for_input=True):
-        clear_screen(); print(f"Connection status: {paint_connection(context.get_connection_status())}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
-        hint = f"{action_hint}" if action_hint else ""
-        if self.error: s_last, last = hint, paint_message(self.error, ui.columns)
-        else: s_last, last = "", hint
-        main_h = ui.rows - 2; main_c = []
-        if title:
-            if isinstance(title, list): main_c.extend([paint_title(title[0])] + title[1:])
-            else: main_c.append(paint_title(title))
-            main_c.append("")
-        if body_top_right_text and body_content:
-            first = body_content[0] if body_content else ""; padded_first = pad(first, ui.columns - len(body_top_right_text)) + body_top_right_text
-            main_c.append(padded_first); main_c.extend(body_content[1:])
-        else:
-            main_c.extend(body_content)
-        padding = main_h - len(main_c)
-        if padding > 0: main_c.extend([""] * padding)
-        full_body = main_c[:main_h] + [s_last, last]
-        print("\n".join(paint_body(full_body))); print("-" * ui.columns)
-        cmd_str = " | ".join(filter(None, commands)); footer = cmd_str.ljust(ui.columns - len(page_info)) + page_info
-        print(paint_footer(footer))
+        draw_screen(context, body_content, title=title, top_right=body_top_right_text, hint=action_hint, message=self.error, commands=commands, page_info=page_info)
         if block_for_input:
             choice = input(f"{prompt}").strip()
             self.error = ""  # an error is shown once, on the screen drawn right after it was set
             return choice
         else: print(f"{prompt}", end='', flush=True); return None
-
     @trace_calls
     def handle_input(self, context):
         breadcrumb = "Execute Tests"; context.add_breadcrumbs_menu(breadcrumb); context.add_previous_state(self)

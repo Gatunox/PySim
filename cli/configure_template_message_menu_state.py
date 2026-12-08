@@ -2,9 +2,9 @@
 import logging
 import math
 import copy
-from .State import State, clear_screen_full as clear_screen
+from .State import State, draw_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_message
+
 from core.models import MessageTemplate
 from lib.log import get_logger, trace_calls
 
@@ -29,38 +29,8 @@ class ConfigureTemplateMessageMenuState(State):
 
     @trace_calls
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
-        clear_screen()
-        print(f"Connection status: {paint_connection(context.get_connection_status())}\n")
-        print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
-        hint_line_content = f"{action_hint}" if action_hint else ""
-        if self.error:
-            second_to_last_line = hint_line_content
-            last_line = paint_message(self.error, ui.columns)
-        else:
-            second_to_last_line = ""
-            last_line = hint_line_content
-        main_content_height = ui.rows - 2
-        main_content = []
-        if title: main_content.extend([paint_title(title), ""])
-        if body_top_right_text and body_content:
-            first_line = body_content[0] if body_content else ""
-            padded_first_line = first_line.ljust(ui.columns - len(body_top_right_text)) + body_top_right_text
-            main_content.append(padded_first_line)
-            main_content.extend(body_content[1:])
-        else:
-            main_content.extend(body_content)
-        padding = main_content_height - len(main_content)
-        if padding > 0: main_content.extend([""] * padding)
-        full_body = main_content[:main_content_height]
-        full_body.append(second_to_last_line)
-        full_body.append(last_line)
-        print("\n".join(paint_body(full_body)))
-        print("-" * ui.columns)
-        command_str = " | ".join(filter(None, commands))
-        footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
-        print(paint_footer(footer_line))
+        draw_screen(context, body_content, title=title, top_right=body_top_right_text, hint=action_hint, message=self.error, commands=commands, page_info=page_info)
         return input(f"{prompt}").strip()
-
     def _get_item_from_list(self, prompt: str, item_list: list) -> tuple[MessageTemplate | None, int]:
         """Helper to get a user's numerical choice from a list after the list is displayed."""
         if not item_list:

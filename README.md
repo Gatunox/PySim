@@ -259,14 +259,14 @@ Sequences are named `group.subgroup.name`, and Execute browses them by group and
 - **Server mode (`1`):** it answers each request with the same fields plus DE-39 `00`. Use it with PySim as the acquirer.
 - **Client mode (`2`):** it sends its own 0100 and 0200 requests. Use it with PySim as the issuer.
 
-It only speaks the `ISO` format. To test the `VISA`, `MDS` or `BNET` formats, connect PySim to a host that speaks them.
+It reads and writes messages with PySim's own `ISO` definitions (`lib/iso_definitions.py`), so both always agree on every field. It only speaks the `ISO` format. To test the `VISA`, `MDS` or `BNET` formats, connect PySim to a host that speaks them.
 
 ## Project layout
 
 | Path | Contents |
 |---|---|
 | `pysim.py` | Entry point |
-| `cli/` | The screens, one state per menu |
+| `cli/` | The screens, one state per menu; `cli/State.py` draws the frame every screen shares |
 | `core/` | Application context, data models, data managers, network |
 | `lib/` | Message building, validation, subfields, EMV, DES, logging |
 | `lib/*_definitions.py` | Field definitions and subfield layouts: ISO, plus the VISA, MDS and BNET overrides |

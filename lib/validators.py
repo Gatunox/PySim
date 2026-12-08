@@ -186,7 +186,7 @@ def is_iso_tran_code(value: str, definitions=iso_definitions) -> bool:
     if not value.isdigit() or len(value) != 2:
         raise ValueError(f"Transaction code '{value}' must be 2 digits.")
     if value not in definitions.iso_data_procesing_codes['tran_codes']:
-        raise ValueError(f"Transaction code '{value}' is not a valid.")
+        raise ValueError(f"Transaction code '{value}' is not a defined code.")
     return True
 
 def is_iso_from_acct(value: str, definitions=iso_definitions) -> bool:
@@ -194,7 +194,7 @@ def is_iso_from_acct(value: str, definitions=iso_definitions) -> bool:
     if not value.isdigit() or len(value) != 2:
         raise ValueError(f"'From' account code '{value}' must be 2 digits.")
     if value not in definitions.iso_data_procesing_codes['acct_codes']:
-        raise ValueError(f"'From' account code '{value}' is not a valid.")
+        raise ValueError(f"'From' account code '{value}' is not a defined code.")
     return True
 
 def is_iso_to_acct(value: str, definitions=iso_definitions) -> bool:
@@ -202,7 +202,7 @@ def is_iso_to_acct(value: str, definitions=iso_definitions) -> bool:
     if not value.isdigit() or len(value) != 2:
         raise ValueError(f"'To' account code '{value}' must be 2 digits.")
     if value not in definitions.iso_data_procesing_codes['acct_codes']:
-        raise ValueError(f"'To' account code '{value}' is not a valid.")
+        raise ValueError(f"'To' account code '{value}' is not a defined code.")
     return True
 
 def is_iso_processing_code(value: str, definitions=iso_definitions) -> bool:
@@ -296,8 +296,8 @@ def is_valid_date_mmdd(value: str) -> bool:
     if not (isinstance(value, str) and value.isdigit() and len(value) == 4):
         raise ValueError("Date must be in MMDD format.")
     try:
-        # We don't need a year, strptime defaults to 1900 which is fine for this check.
-        datetime.strptime(value, "%m%d")
+        # A leap year, so 0229 is a date (strptime alone would use 1900, which is not one).
+        datetime.strptime("2000" + value, "%Y%m%d")
     except ValueError:
         raise ValueError(f"Date '{value}' is not a valid calendar date (e.g., invalid month or day).")
     return True

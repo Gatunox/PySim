@@ -2,9 +2,9 @@
 
 import logging
 import math
-from .State import State, clear_screen_full as clear_screen
+from .State import State, draw_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_body, paint_title, paint_message
+
 from core.models import ZPKValue, Keys
 from lib.validators import is_valid_zpk_length, is_hexadecimal
 from lib.crypto import calculate_kcv
@@ -39,37 +39,8 @@ class CreateKeyMenuState(State):
     @trace_calls
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
         """Renders the entire UI screen based on the Golden Rule specification."""
-        clear_screen()
-        print(f"Connection status: {paint_connection(context.get_connection_status())}\n")
-        print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
-        
-        hint_line_content = f"{self.warning or action_hint or ''}"
-        if self.error:
-            second_to_last_line = hint_line_content
-            last_line = paint_message(self.error, ui.columns)
-        else:
-            second_to_last_line = ""
-            last_line = hint_line_content
-        
-        main_content_height = ui.rows - 2
-        main_content = []
-        if title: main_content.extend([paint_title(title), ""])
-        main_content.extend(body_content)
-        padding = main_content_height - len(main_content)
-        if padding > 0: main_content.extend([""] * padding)
-        
-        full_body = main_content[:main_content_height]
-        full_body.append(second_to_last_line)
-        full_body.append(last_line)
-        
-        print("\n".join(paint_body(full_body)))
-        
-        print("-" * ui.columns)
-        command_str = " | ".join(filter(None, commands))
-        footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
-        print(paint_footer(footer_line))
+        draw_screen(context, body_content, title=title, top_right=body_top_right_text, hint=self.warning or action_hint, message=self.error, commands=commands, page_info=page_info)
         return input(f"{prompt}").strip()
-
     @trace_calls
     def handle_input(self, context):
         logger.debug("handle_input for CreateKeyMenuState")
@@ -131,7 +102,7 @@ class CreateKeyMenuState(State):
         nav_group = "[P]rev Page  [N]ext Page" if total_pages > 1 else None
         commands = [nav_group, "[B]ack"]
         page_info = "Select FIID"
-        pagination_text = f"Page {self.list_page + 1}/{total_pages}"
+        pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
         prompt = "Enter choice or command: "
 
         choice_str = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text)
