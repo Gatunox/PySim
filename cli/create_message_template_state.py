@@ -5,6 +5,7 @@ import math
 import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
+from lib.colors import paint_connection, paint_footer, paint_actions
 from core.types import TestCaseMessageFormat 
 from core.models import MessageTemplate
 from lib.definitions import get_definitions
@@ -30,7 +31,7 @@ class CreateMessageTemplateState(State):
 
     @trace_calls
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
-        clear_screen(); print(f"Connection status: {context.get_connection_status()}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
+        clear_screen(); print(f"Connection status: {paint_connection(context.get_connection_status())}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         hint_line_content = f"{action_hint}" if action_hint else ""
         if self.error: second_to_last_line, last_line = hint_line_content, f"Error: {self.error}"
         else: second_to_last_line, last_line = "", hint_line_content
@@ -46,9 +47,9 @@ class CreateMessageTemplateState(State):
         padding = main_content_height - len(main_content)
         if padding > 0: main_content.extend([""] * padding)
         full_body = main_content[:main_content_height] + [second_to_last_line, last_line]
-        print("\n".join(full_body)); print("-" * ui.columns)
+        print("\n".join(paint_actions(full_body))); print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands)); footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
-        print(footer_line); return input(f"{prompt}").strip()
+        print(paint_footer(footer_line)); return input(f"{prompt}").strip()
 
     @trace_calls
     def handle_input(self, context):

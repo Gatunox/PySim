@@ -9,7 +9,7 @@ import re
 import sys
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34"}
+CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "cyan": "36"}
 STATUS_COLORS = {"Pass": "green", "Warning": "yellow", "Fail": "red"}
 
 
@@ -31,6 +31,26 @@ def paint_status(status: str) -> str:
     if status.startswith("Failed"):
         return paint(status, "red")
     return re.sub(r"\b(Pass|Warning|Fail)\b", lambda m: paint(m.group(1), STATUS_COLORS[m.group(1)]), status)
+
+
+def paint_connection(status: str) -> str:
+    """The connection status: green when connected, yellow while on the way (listening, initializing), red otherwise."""
+    if status.startswith(("Connected", "Accepted client")):
+        return paint(status, "green")
+    if status.startswith(("Listening", "Initializing", "Connecting", "Attempting")):
+        return paint(status, "yellow")
+    return paint(status, "red")
+
+
+def paint_footer(line: str) -> str:
+    """The command keys of a footer: the R in [R]un Sequence, the B in [B]ack."""
+    return re.sub(r"\[([A-Za-z])\]", lambda m: f"[{paint(m.group(1), 'cyan')}]", line)
+
+
+def paint_actions(lines: list[str]) -> list[str]:
+    """The commands of an 'Actions:' hint line: /new /modify..."""
+    return [re.sub(r"(?<!\S)/[A-Za-z][\w-]*", lambda m: paint(m.group(0), "cyan"), line) if line.startswith("Actions:") else line
+            for line in lines]
 
 
 def visible_len(text: str) -> int:

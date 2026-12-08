@@ -2,6 +2,7 @@
 
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
+from lib.colors import paint_connection, paint_footer, paint_actions
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -19,19 +20,19 @@ class MainMenuState(State):
     @trace_calls
     def _render_screen(self, context, body_content, commands, page_info, prompt):
         clear_screen()
-        print(f"Connection status: {context.get_connection_status()}\n")
+        print(f"Connection status: {paint_connection(context.get_connection_status())}\n")
         print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         content_area_height = ui.rows - 2
         full_body = []; full_body.extend(body_content)
         padding = content_area_height - len(full_body)
         if padding > 0: full_body.extend([""] * padding)
         full_body = full_body[:content_area_height]
-        print("\n".join(full_body))
+        print("\n".join(paint_actions(full_body)))
         print(f"\nError: {self.error}" if self.error else "\n")
         print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands))
         footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
-        print(footer_line)
+        print(paint_footer(footer_line))
         return input(f"{prompt}").strip().lower()
 
     @trace_calls

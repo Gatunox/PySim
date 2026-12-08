@@ -2,7 +2,7 @@ import unittest
 from unittest import mock
 
 from lib import colors
-from lib.colors import ANSI, pad, paint_status, visible_len
+from lib.colors import ANSI, pad, paint_actions, paint_connection, paint_footer, paint_status, visible_len
 from lib.tags import fit_tag_lines, wrap_with_tags
 
 TAGS = ["CASHBACK", "COMPRA", "CONTACTLESS", "CUOTAS SIN INTERES", "EMV", "INTERNACIONAL", "NO PRESENCIAL"]
@@ -34,6 +34,25 @@ class TestColors(unittest.TestCase):
         lines = fit_tag_lines("    Tags: ", TAGS, 40, 3)
         self.assertTrue(lines[0].startswith("    Tags: \x1b[34m"))
         self.assertEqual(fit_tag_lines("    Tags: ", [], 40, 3), ["    Tags: None"])
+
+
+@mock.patch.object(colors, "enabled", return_value=True)
+class TestScreenColors(unittest.TestCase):
+    def test_connection_status(self, _):
+        self.assertEqual(paint_connection("Connected to 127.0.0.1:2234"), "\x1b[32mConnected to 127.0.0.1:2234\x1b[0m")
+        self.assertEqual(paint_connection("Accepted client 127.0.0.1:5000"), "\x1b[32mAccepted client 127.0.0.1:5000\x1b[0m")
+        self.assertEqual(paint_connection("Listening on 0.0.0.0:2234"), "\x1b[33mListening on 0.0.0.0:2234\x1b[0m")
+        self.assertEqual(paint_connection("Disconnected"), "\x1b[31mDisconnected\x1b[0m")
+        self.assertEqual(paint_connection("[Errno 61] Connection refused"), "\x1b[31m[Errno 61] Connection refused\x1b[0m")
+
+    def test_footer_keys(self, _):
+        self.assertEqual(paint_footer("[R]un Sequence | [B]ack     Preparation"),
+                         "[\x1b[36mR\x1b[0m]un Sequence | [\x1b[36mB\x1b[0m]ack     Preparation")
+
+    def test_actions_line_only(self, _):
+        lines = paint_actions(["  1. /not an action", "Actions: /new /modify;  Run: R [times]"])
+        self.assertEqual(lines[0], "  1. /not an action")
+        self.assertEqual(lines[1], "Actions: \x1b[36m/new\x1b[0m \x1b[36m/modify\x1b[0m;  Run: R [times]")
 
 
 class TestNoColor(unittest.TestCase):

@@ -6,6 +6,7 @@ import copy
 from core.models import ConnectionValue
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
+from lib.colors import paint_connection, paint_footer, paint_actions
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -26,7 +27,7 @@ class CreateConnectionMenuState(State): # Renamed class
         self.temp_data = {'name': '', 'connection_type': 'client', 'ip': '', 'port': 0, 'header_format': '2H', 'header_endianness': 'big'}
 
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
-        clear_screen(); print(f"Connection status: {context.get_connection_status()}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
+        clear_screen(); print(f"Connection status: {paint_connection(context.get_connection_status())}\n"); print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         hint = f"{action_hint}" if action_hint else ""
         if self.error: s_last, last = hint, f"Error: {self.error}"
         else: s_last, last = "", hint
@@ -36,9 +37,9 @@ class CreateConnectionMenuState(State): # Renamed class
         padding = main_h - len(main_c)
         if padding > 0: main_c.extend([""] * padding)
         full_body = main_c[:main_h] + [s_last, last]
-        print("\n".join(full_body)); print("-" * ui.columns)
+        print("\n".join(paint_actions(full_body))); print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands)); footer = command_str.ljust(ui.columns - len(page_info)) + page_info
-        print(footer); return input(f"{prompt}").strip()
+        print(paint_footer(footer)); return input(f"{prompt}").strip()
 
     @trace_calls
     def handle_input(self, context):

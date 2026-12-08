@@ -15,7 +15,7 @@ from lib.validators import (
 )
 from lib.log import get_logger, trace_calls
 from lib import subfields
-from lib.colors import paint, pad
+from lib.colors import paint, pad, paint_connection, paint_footer, paint_actions
 from lib.tags import edit_tags, all_tags, fit_tag_lines
 from lib.exceptions import MessageGenerationError
 
@@ -53,7 +53,7 @@ class CreateTestMessageState(State):
     @trace_calls
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
         clear_screen()
-        print(f"Connection status: {context.get_connection_status()}\n")
+        print(f"Connection status: {paint_connection(context.get_connection_status())}\n")
         print(context.get_breadcrumbs_menu())
         print("-" * ui.columns)
         hint_line_content = f"{action_hint}" if action_hint else ""
@@ -78,11 +78,11 @@ class CreateTestMessageState(State):
         if padding > 0:
             main_content.extend([""] * padding)
         full_body = main_content[:main_content_height] + [second_to_last_line, last_line]
-        print("\n".join(full_body))
+        print("\n".join(paint_actions(full_body)))
         print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands))
         footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
-        print(footer_line)
+        print(paint_footer(footer_line))
         return input(f"{prompt}")
 
     @trace_calls

@@ -228,7 +228,7 @@ The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows t
   - From a card: PAN, track 2, expiry and so on.
   - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
 - **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and both test messages and sequences can be filtered by them.
-- **Colors.** Tags show in blue, and step results in green (Pass), yellow (Warning) or red (Fail). Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
+- **Colors.** Tags show in blue; step results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); command keys (`[B]ack`) and `/actions` in cyan. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
 - **Test sequences** chain test messages into request/response exchanges:
   - Responses are checked against what was expected: Pass, Warning (missing or extra DEs) or Fail (different MTI or values).
   - A sequence can be run up to 10 times in a row.

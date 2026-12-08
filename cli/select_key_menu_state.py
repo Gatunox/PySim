@@ -4,6 +4,7 @@ import logging
 import math
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
+from lib.colors import paint_connection, paint_footer, paint_actions
 from lib.crypto import calculate_kcv
 from lib.log import get_logger, trace_calls
 
@@ -34,7 +35,7 @@ class SelectKeyMenuState(State):
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
         """Renders the entire UI screen based on the Golden Rule specification."""
         clear_screen()
-        print(f"Connection status: {context.get_connection_status()}\n")
+        print(f"Connection status: {paint_connection(context.get_connection_status())}\n")
         print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         
         hint_line_content = f"{action_hint}" if action_hint else ""
@@ -56,12 +57,12 @@ class SelectKeyMenuState(State):
         full_body.append(second_to_last_line)
         full_body.append(last_line)
         
-        print("\n".join(full_body))
+        print("\n".join(paint_actions(full_body)))
         
         print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands))
         footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
-        print(footer_line)
+        print(paint_footer(footer_line))
         return input(f"{prompt}").strip()
 
     @trace_calls

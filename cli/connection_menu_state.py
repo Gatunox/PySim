@@ -6,6 +6,7 @@ import queue
 import threading
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
+from lib.colors import paint_connection, paint_footer, paint_actions
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -32,7 +33,7 @@ class ConnectionMenuState(State):
     @trace_calls
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None, block_for_input=True):
         clear_screen()
-        print(f"Connection status: {context.get_connection_status()}\n")
+        print(f"Connection status: {paint_connection(context.get_connection_status())}\n")
         print(context.get_breadcrumbs_menu()); print("-" * ui.columns)
         
         hint_line_content = f"{action_hint}" if action_hint else ""
@@ -52,11 +53,11 @@ class ConnectionMenuState(State):
         
         full_body = main_content[:main_content_height] + [second_to_last_line, last_line]
         
-        print("\n".join(full_body))
+        print("\n".join(paint_actions(full_body)))
         print("-" * ui.columns)
         command_str = " | ".join(filter(None, commands))
         footer_line = command_str.ljust(ui.columns - len(page_info)) + page_info
-        print(footer_line)
+        print(paint_footer(footer_line))
         
         if block_for_input:
             return input(f"{prompt}").strip().lower()
