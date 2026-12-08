@@ -1,5 +1,4 @@
 # file: cli/configure_template_message_menu_state.py
-import logging
 import math
 import copy
 from .State import State, draw_screen

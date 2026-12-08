@@ -1,7 +1,5 @@
 # file: cli/create_bank_menu_state.py (CORRECTED)
 
-import logging
-import copy
 from .State import State, draw_screen
 
 from core.models import Bank

@@ -1,6 +1,5 @@
 import logging
 import queue
-import copy
 import json
 import textwrap
 import os
@@ -13,9 +12,7 @@ from .data_manager import (
     BaseManager, BankManager, ConnectionManager, KeyManager, PrefixManager,
     CardManager, MessageTemplateManager, TestSequenceManager, TestMessageManager
 )
-from .models import (
-    ConnectionValue, MessageTemplate, TestSequence, Card, Bank, Prefix, TestMessage
-)
+from .models import ConnectionValue
 from .network import IsoSimulator
 from lib.jsonfile import write_json
 from lib.references import rename_references

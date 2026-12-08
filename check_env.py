@@ -1,5 +1,4 @@
 import sys
-import os
 
 # Fixing a Deeper Environment Issue
 # If running python your_main_script.py in an activated terminal failed, we need to investigate what's going on.

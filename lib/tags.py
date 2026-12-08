@@ -2,7 +2,7 @@
 
 import textwrap
 
-from .colors import paint, paint_from
+from .colors import paint_from
 
 
 def parse_tags(text: str) -> list[str]:

@@ -2,8 +2,8 @@
 import json
 
 from lib.jsonfile import write_json
+from lib.paths import CONFIG_FILE
 
-CONFIG_FILE = "data/config.json"
 MIN_ROWS, MAX_ROWS = 16, 50
 PATH_LINES = 2  # every screen keeps two lines for the path; a shorter one leaves the second blank
 MIN_COLUMNS, MAX_COLUMNS = 80, 200

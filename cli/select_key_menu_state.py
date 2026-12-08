@@ -6,7 +6,7 @@ from .State import State, draw_screen
 from .ui import ui
 
 from lib.crypto import calculate_kcv
-from lib.log import get_logger, trace_calls
+from lib.log import trace_calls
 
 logger = logging.getLogger(__name__)
 

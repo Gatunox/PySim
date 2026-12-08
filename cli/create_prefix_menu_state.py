@@ -1,11 +1,8 @@
 # file: cli/create_prefix_menu_state.py (CORRECTED)
 
-import logging
-import copy
 from .State import State, draw_screen
 
 from core.models import Prefix, BINValue
-from lib.validators import is_valid_fiid_length, is_numeric, is_valid_bin_length
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)

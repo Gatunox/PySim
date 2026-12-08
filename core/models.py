@@ -1,6 +1,5 @@
 import ipaddress
 from dataclasses import dataclass, field, asdict
-from enum import Enum
 from typing import List, Dict, Any
 
 from .types import TestCaseValueType, CardType 

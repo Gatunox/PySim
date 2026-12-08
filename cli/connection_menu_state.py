@@ -1,6 +1,5 @@
 # file: cli/connection_menu_state.py (Final Corrected Version)
 
-import logging
 import time
 import queue
 import threading

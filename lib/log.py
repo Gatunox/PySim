@@ -6,12 +6,14 @@ import inspect
 import os
 import json
 
+from lib.paths import CONFIG_FILE, LOG_FILE
+
 # --- Define custom TRACE log level (lower than DEBUG) ---
 TRACE_LEVEL_NUM = 5
 logging.addLevelName(TRACE_LEVEL_NUM, "TRACE")
 
 # --- Configure the root logging settings ---
-log_file = 'pysim.log'
+log_file = LOG_FILE
 
 # Clear the log file on startup
 with open(log_file, 'w'):
@@ -19,7 +21,7 @@ with open(log_file, 'w'):
 
 # Load saved log level from config file, if available
 try:
-    with open("data/config.json", "r") as f:
+    with open(CONFIG_FILE, "r") as f:
         config = json.load(f)
     saved_level = config.get("log_level", logging.INFO)
 except (FileNotFoundError, json.JSONDecodeError, KeyError):

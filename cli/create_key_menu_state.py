@@ -8,7 +8,7 @@ from .ui import ui
 from core.models import ZPKValue, Keys
 from lib.validators import is_valid_zpk_length, is_hexadecimal
 from lib.crypto import calculate_kcv
-from lib.log import get_logger, trace_calls
+from lib.log import trace_calls
 
 logger = logging.getLogger(__name__)
 

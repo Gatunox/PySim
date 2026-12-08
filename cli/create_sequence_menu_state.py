@@ -1,4 +1,3 @@
-import logging
 import math
 import copy
 from .State import State, draw_screen

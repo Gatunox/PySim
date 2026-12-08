@@ -7,7 +7,6 @@ import logging
 import time
 import random
 import select
-from typing import Tuple
 
 from lib.iso_message import ISOMessage
 from lib.iso_elements import ISOElementFactory

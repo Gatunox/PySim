@@ -1,12 +1,10 @@
 # file: cli/create_card_state.py (CORRECTED)
 
-import logging
-import copy
 import math
 from .State import State, draw_screen
 from .ui import ui
 
-from core.models import Card, CardType, CardEMVData
+from core.models import Card, CardType
 from lib.emv_definitions import CARD_BRANDS
 from lib.validators import (
     is_valid_pan, is_valid_expiry, is_valid_cvv,

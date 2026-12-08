@@ -9,6 +9,7 @@ import logging
 import os
 import subprocess
 from lib.jsonfile import write_json
+from lib.paths import CONFIG_FILE
 
 logger = get_logger(__name__)
 
@@ -132,12 +133,12 @@ class SettingsMenuState(State):
             # Save to config file
             try:
                 try:
-                    with open("data/config.json", "r") as f:
+                    with open(CONFIG_FILE, "r") as f:
                         config = json.load(f)
                 except (FileNotFoundError, json.JSONDecodeError):
                     config = {}
                 config["log_level"] = levels[new_level]
-                write_json("data/config.json", config)
+                write_json(CONFIG_FILE, config)
                 self.error = f"Log level set to {new_level.upper()}"
             except IOError:
                 self.error = f"Log level set to {new_level.upper()}, but failed to save to config."

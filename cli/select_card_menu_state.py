@@ -2,11 +2,10 @@
 
 import logging
 import math
-import copy
 from .State import State, draw_screen
 from .ui import ui
 
-from lib.log import get_logger, trace_calls
+from lib.log import trace_calls
 from lib.references import card_users, used_by_lines
 from lib.emv_definitions import CARD_BRANDS
 

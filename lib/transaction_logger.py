@@ -4,9 +4,9 @@ import logging
 import os
 import sys
 from .iso_message import ISOMessage
-from .iso_elements import ISODataElement
 from .exceptions import MessageGenerationError
 from . import subfields
+from .paths import LOGS_DIR
 
 # This dictionary will cache logger instances to avoid re-creating handlers.
 _loggers = {}
@@ -140,7 +140,7 @@ def log_transaction(sequence_name: str, request: ISOMessage, response: ISOMessag
     logger_name = f"SEQ_{sequence_name}"
     if logger_name not in _loggers:
         path_parts = sequence_name.split('.')
-        log_directory = os.path.join('logs', *path_parts)
+        log_directory = os.path.join(LOGS_DIR, *path_parts)
         os.makedirs(log_directory, exist_ok=True)
         log_file_path = os.path.join(log_directory, f"{path_parts[-1]}.log")
 

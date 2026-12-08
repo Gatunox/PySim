@@ -1,4 +1,3 @@
-import logging
 import math
 import sys
 import time
@@ -12,7 +11,6 @@ except ImportError:
 
 from .State import State, draw_screen
 from .ui import ui, paginate_blocks
-from core.models import TestMessage
 from lib.message_generator import MessageGenerator
 from lib.transaction_logger import log_transaction
 from lib.iso_message import ISOMessage

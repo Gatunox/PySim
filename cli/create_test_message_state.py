@@ -1,18 +1,9 @@
 import inspect
-import logging
 import math
 from .State import State, draw_screen
 from .ui import ui
 from core.models import TestMessage, TestCaseValue, TestCaseValueType
 from lib.definitions import get_definitions
-from lib.validators import (
-    is_iso_processing_code,
-    is_valid_date_mmdd,
-    is_valid_expiry,
-    is_valid_mcc,
-    is_valid_pos_entry_mode,
-    is_valid_currency_code_numeric,
-)
 from lib.log import get_logger, trace_calls
 from lib import subfields
 from lib.colors import paint

@@ -281,6 +281,9 @@ It reads and writes messages with PySim's own `ISO` definitions (`lib/iso_defini
 | `data/` | Configuration and test data as JSON (the keys and cards are test values); `stan.json` and `config.json` are local to each install and created when missing |
 | `tests/` | Unit tests |
 | `logs/` | Transaction logs, one folder per sequence |
+| `pysim.log` | The application log, cleared at each start |
+
+These files are always in PySim's own folder, whatever folder you start it from.
 
 ## Tests
 

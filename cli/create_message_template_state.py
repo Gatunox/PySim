@@ -1,8 +1,6 @@
 # file: cli/create_message_template_state.py (CORRECTED)
 
-import logging
 import math
-import copy
 from .State import State, draw_screen
 from .ui import ui
 

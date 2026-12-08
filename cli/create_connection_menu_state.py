@@ -1,8 +1,6 @@
 # file: cli/create_connection_menu_state.py (Full Code)
 
 import ipaddress
-import logging
-import copy
 from core.models import ConnectionValue
 from .State import State, draw_screen
 
