@@ -92,7 +92,16 @@
                 "value_type": "FIXED",
                 "value": "002       NX123ABCDEFABCDEF"
             }
-        }
+        },
+        "tags": [
+            "EMV",
+            "DATA",
+            "CVV",
+            "MTT",
+            "BANCO",
+            "TEMP",
+            "EXTERIOR"
+        ]
     },
     {
         "name": "subfields demo request",
@@ -281,7 +290,14 @@
                 "value_type": "FIXED",
                 "value": "002       NX123ABCDEFABCDEF"
             }
-        }
+        },
+        "tags": [
+            "DEMO",
+            "ASI",
+            "MASTER",
+            "EDIT",
+            "TEMP"
+        ]
     },
     {
         "name": "purchase_ecomm_no_cvm response 1",

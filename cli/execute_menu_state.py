@@ -203,7 +203,7 @@ class ExecuteMenuState(State):
             body.append(f"    {i+1}. {name} ({self._mti_for(context, tm) or 'not found'})"[:ui.columns])
         nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
         cmds = ["[R]un Sequence", nav, "[B]ack"]; page_info = "Configure"; prompt = "Enter number or command: "
-        hint = f"Run it several times with R <times>, up to {MAX_REPETITIONS} (e.g. R 3)."
+        hint = f"Run: R [times], up to {MAX_REPETITIONS}; R alone runs once (e.g. R 3)."
         choice = self._render_screen(context, None, body, cmds, page_info, prompt, action_hint=hint).lower()
         if choice == 'b': self.phase = 5 if self.search_tags else 2; self.step_list_page = 0; return
         if choice in ('p', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
