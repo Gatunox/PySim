@@ -149,7 +149,9 @@ class SelectCardMenuState(State):
         page_info = "Delete Confirmation"
         prompt = "Type 'delete' to confirm: "
         
+        context.add_breadcrumbs_menu(card.name)  # the path names the item
         choice = self._render_screen(context, title, body, commands, page_info, prompt, action_hint=action_hint)
+        context.pop_breadcrumbs_menu()
         
         if choice.lower() == 'delete':
             context.card_manager.delete_item(card.name, 'name')

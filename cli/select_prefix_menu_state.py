@@ -60,8 +60,7 @@ class SelectPrefixMenuState(State):
             title = f"Select a Prefix to {self.action.title()}"
             body = []
             for i, prefix in enumerate(prefixes_on_page, start=start_index):
-                bank_name = next((b.name for b in context.bank_manager.data if b.fiid == prefix.fiid), "Unknown Bank")
-                body.append(f"  {i+1}. FIID: {prefix.fiid} ({bank_name}) - {len(prefix.bins)} BINs")
+                body.append(f"  {i+1}. {self._label(context, prefix)} - {len(prefix.bins)} BINs")
 
             nav_group = "[P]rev Page  [N]ext Page" if total_pages > 1 else None
             commands = [nav_group, "[B]ack"]
@@ -97,6 +96,11 @@ class SelectPrefixMenuState(State):
             except ValueError:
                 self.error = "Invalid command."
 
+    @staticmethod
+    def _label(context, prefix) -> str:
+        bank_name = next((b.name for b in context.bank_manager.data if b.fiid == prefix.fiid), "Unknown Bank")
+        return f"FIID: {prefix.fiid} ({bank_name})"
+
     def _handle_delete(self, context, prefix):
         title = None
         body = [
@@ -108,7 +112,9 @@ class SelectPrefixMenuState(State):
         page_info = "Delete Confirmation"
         prompt = "Type 'delete' to confirm: "
         
+        context.add_breadcrumbs_menu(self._label(context, prefix))  # the path names the item
         choice = self._render_screen(context, title, body, commands, page_info, prompt, action_hint=action_hint)
+        context.pop_breadcrumbs_menu()
         
         if choice.lower() == 'delete':
             context.prefix_manager.delete_item(prefix.fiid, 'fiid')

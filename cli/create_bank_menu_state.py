@@ -51,7 +51,7 @@ class CreateBankMenuState(State):
         if self.is_editing:
             self.temp_data = context.active_work_in_progress.to_dict()
         
-        breadcrumb = "Modify Bank" if self.is_editing else "Create Bank"
+        breadcrumb = f"{self.temp_data['name']} (FIID: {self.temp_data['fiid']})" if self.is_editing else "Create Bank"
         context.add_breadcrumbs_menu(breadcrumb)
         context.add_previous_state(self)
 

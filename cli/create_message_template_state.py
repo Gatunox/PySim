@@ -17,6 +17,7 @@ class CreateMessageTemplateState(State):
     @trace_calls
     def __init__(self):
         self._reset_state()
+        self.copy_source = ""  # set by the template list before a copy: the name of the template copied
 
     @trace_calls
     def __eq__(self, other): return isinstance(other, CreateMessageTemplateState)
@@ -67,9 +68,10 @@ class CreateMessageTemplateState(State):
         else:
             self.page = 0
 
-        breadcrumb = "Modify Template" if self.is_editing else "Create Template"
-        if self.is_editing:
-            breadcrumb += f" > {self.temp_data['message_format']} - {self.temp_data['mti']} - {self.temp_data['name']}"
+        copy_source, self.copy_source = self.copy_source, ""
+        breadcrumb = "Modify Template" if self.is_editing else "Copy Template" if copy_source else "Create Template"
+        if self.is_editing or copy_source:  # the path names the template, as the list shows it
+            breadcrumb += f" > {self.temp_data['message_format']} - {self.temp_data['mti']} - {copy_source or self.temp_data['name']}"
         context.add_breadcrumbs_menu(breadcrumb); context.add_previous_state(self)
         request_to_exit = False
         try:

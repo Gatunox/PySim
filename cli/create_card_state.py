@@ -73,7 +73,7 @@ class CreateCardState(State):
 
         self._build_dynamic_fields()
 
-        breadcrumb = "Modify Card" if self.is_editing else "Create Card"
+        breadcrumb = self.temp_data['name'] if self.is_editing else "Create Card"
         context.add_breadcrumbs_menu(breadcrumb)
         context.add_previous_state(self)
 

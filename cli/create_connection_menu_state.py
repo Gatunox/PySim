@@ -48,7 +48,7 @@ class CreateConnectionMenuState(State): # Renamed class
             conn = context.active_work_in_progress
             self.original_name = conn.name
             self.temp_data = conn.to_dict()
-        breadcrumb = "Modify Connection" if self.is_editing else "Create Connection"
+        breadcrumb = self.original_name if self.is_editing else "Create Connection"
         context.add_breadcrumbs_menu(breadcrumb); context.add_previous_state(self)
         request_to_exit = False; next_state = self
         try:

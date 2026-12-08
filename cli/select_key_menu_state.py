@@ -202,7 +202,9 @@ class SelectKeyMenuState(State):
         action_hint = "WARNING: This action cannot be undone."
         prompt = "Type 'delete' to confirm: "
         
+        context.add_breadcrumbs_menu(f"FIID: {self.selected_keys_object.fiid} - {zpk_obj.digits}")  # the path names the item
         choice = self._render_screen(context, title, body, commands, page_info, prompt, action_hint=action_hint)
+        context.pop_breadcrumbs_menu()
         
         if choice == 'delete':
             self.selected_keys_object.zpks.remove(zpk_obj)

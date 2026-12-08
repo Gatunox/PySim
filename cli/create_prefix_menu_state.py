@@ -53,7 +53,11 @@ class CreatePrefixMenuState(State):
             self.temp_data['fiid'] = prefix_obj.fiid
             self.temp_data['bins'] = [b.to_dict() for b in prefix_obj.bins]
         
-        breadcrumb = "Modify Prefix" if self.is_editing else "Create Prefix"
+        if self.is_editing:
+            bank_name = next((b.name for b in context.bank_manager.data if b.fiid == prefix_obj.fiid), "Unknown Bank")
+            breadcrumb = f"FIID: {prefix_obj.fiid} ({bank_name})"
+        else:
+            breadcrumb = "Create Prefix"
         context.add_breadcrumbs_menu(breadcrumb)
         context.add_previous_state(self)
 

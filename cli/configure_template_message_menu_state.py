@@ -80,8 +80,12 @@ class ConfigureTemplateMessageMenuState(State):
 
     def _delete_template(self, context, template_to_delete: MessageTemplate):
         """Handles the confirmation and deletion of a template."""
-        prompt = f"Are you sure you want to delete template '{template_to_delete.name}'? (y/n): "
-        confirm_choice = input(prompt)
+        t = template_to_delete
+        context.add_breadcrumbs_menu(f"Delete Template > {t.message_format} - {t.mti} - {t.name}")
+        body = ["  You are about to delete this template."]
+        confirm_choice = self._render_screen(context, None, body, ["[B]ack (Cancel)"], "Delete Confirmation",
+                                             "Are you sure? (y/n): ", action_hint="WARNING: This action cannot be undone.")
+        context.pop_breadcrumbs_menu()
         if confirm_choice.lower() == 'y':
             context.message_template_manager.delete(template_to_delete.name)
             print("\nTemplate deleted.")
@@ -199,7 +203,9 @@ class ConfigureTemplateMessageMenuState(State):
                             # Append " copy" to the name
                             copied_template.name = f"{selected_template.name} copy"
                             context.active_work_in_progress = copied_template
-                            return context.get_state('CreateMessageTemplateState')
+                            next_state = context.get_state('CreateMessageTemplateState')
+                            next_state.copy_source = selected_template.name  # named in the path
+                            return next_state
 
                         elif action_word == 'delete':
                             self._delete_template(context, selected_template)

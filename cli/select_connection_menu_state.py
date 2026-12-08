@@ -88,7 +88,9 @@ class SelectConnectionMenuState(State):
     def _handle_delete(self, context, connection):
         body = ["", f"  You are about to delete:", f"  '{connection.name}'", "", "This cannot be undone."]
         hint = "WARNING: This action cannot be undone."
+        context.add_breadcrumbs_menu(connection.name)  # the path names the connection
         choice = self._render_screen(context, None, body, ["[B]ack"], "Confirmation", "Type 'delete' to confirm: ", action_hint=hint)
+        context.pop_breadcrumbs_menu()
         if choice == 'delete':
             context.connection_manager.delete_item(connection.name, 'name')
             print(f"\nConnection '{connection.name}' deleted."); input("Press Enter...")
