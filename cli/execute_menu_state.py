@@ -97,14 +97,14 @@ class ExecuteMenuState(State):
         page_list = paginate_blocks(blocks, max(1, ui.rows - 2 - title_lines))
         self.list_pages = pages = len(page_list); self.list_page = min(self.list_page, pages - 1)
         body = page_list[self.list_page]
-        nav = "[P]rev Page  [N]ext Page" if pages > 1 else None; cmds = [nav, "[B]ack"]; page_info = page_info_text
+        nav = "< >" if pages > 1 else None; cmds = [nav, "[B]ack"]; page_info = page_info_text
         p_text = f"Page {self.list_page + 1}/{pages}" if pages > 1 else ""
         return self._render_screen(context, title, body, cmds, page_info, prompt_text, body_top_right_text=p_text, action_hint=action_hint)
 
     def _handle_list_choice(self, choice_str, items):
         if choice_str.lower() == 'b': return 'back'
-        if choice_str in ['p', 'prev'] and self.list_page > 0: self.list_page -= 1; return None
-        if choice_str in ['n', 'next'] and self.list_page < self.list_pages - 1: self.list_page += 1; return None
+        if choice_str in ['<', 'prev'] and self.list_page > 0: self.list_page -= 1; return None
+        if choice_str in ['>', 'next'] and self.list_page < self.list_pages - 1: self.list_page += 1; return None
         try:
             index = int(choice_str) - 1
             if 0 <= index < len(items):
@@ -218,14 +218,14 @@ class ExecuteMenuState(State):
             line = f"    #{i+1}. {label}"[:ui.columns]
             name_at = len(f"    #{i+1}. ") + 2  # after the arrow
             body.append(paint_arrow(paint_span(line, name_at, name_at + len(name), "step")))
-        nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
+        nav = "< >" if pages > 1 else None
         can_connect = not context.is_connected() and not context.simulator
         cmds = ["[R]un Sequence", "[C]onnect" if can_connect else None, nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
         hint = f"Actions: /timeout;  Run: R [times], up to {MAX_REPETITIONS} (R alone runs once)"
         choice = self._render_screen(context, None, body, cmds, page_info, prompt, action_hint=hint).lower()
         if choice == 'b': self.phase = 5 if self.search_tags else 2; self.step_list_page = 0; return
-        if choice in ('p', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
-        if choice in ('n', 'next') and self.step_list_page < pages - 1: self.step_list_page += 1; return
+        if choice in ('<', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
+        if choice in ('>', 'next') and self.step_list_page < pages - 1: self.step_list_page += 1; return
         words = choice.split()
         if words and words[0] in ('r', 'run'):
             if len(words) > 2 or (len(words) == 2 and not (words[1].isdigit() and 1 <= int(words[1]) <= MAX_REPETITIONS)):
@@ -259,14 +259,14 @@ class ExecuteMenuState(State):
         start = self.step_list_page * per_page
         for i, sequence in enumerate(self.batch[start:start + per_page], start=start):
             body.append(f"    #{i+1}. {sequence.name} ({sequence.role.capitalize()}, {len(sequence.steps)} steps)"[:ui.columns])
-        nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
+        nav = "< >" if pages > 1 else None
         can_connect = not context.is_connected() and not context.simulator
         cmds = ["[R]un All", "[C]onnect" if can_connect else None, nav, "[B]ack"]
         choice = self._render_screen(context, None, body, cmds, "Preparation", "Enter action or command: ",
                                      action_hint="Actions: /timeout;  Run: R runs each sequence once, in this order").lower()
         if choice == 'b': self.phase = self.batch_from; self.batch = []; self.step_list_page = 0; return
-        if choice in ('p', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
-        if choice in ('n', 'next') and self.step_list_page < pages - 1: self.step_list_page += 1; return
+        if choice in ('<', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
+        if choice in ('>', 'next') and self.step_list_page < pages - 1: self.step_list_page += 1; return
         if choice in ('r', 'run'):
             context.process_network_events()
             if context.is_connected(): self.phase = 8
@@ -304,12 +304,12 @@ class ExecuteMenuState(State):
             per_page = max(1, ui.rows - 2 - 3); pages = math.ceil(len(lines) / per_page); page = min(page, pages - 1)
             page_text = f"Page {page + 1}/{pages}" if pages > 1 else ""
             body = [pad(paint_title(title), ui.columns - len(page_text)) + page_text, f"  {self.batch_name}", ""] + lines[page * per_page:(page + 1) * per_page]
-            nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
+            nav = "< >" if pages > 1 else None
             choice = self._render_screen(context, None, body, [nav, "[B]ack"], "Batch Results", "Enter number or command: ",
                                          action_hint="See a sequence's results: enter its number").lower()
             if choice == 'b': return
-            if choice in ('p', 'prev') and page > 0: page -= 1
-            elif choice in ('n', 'next') and page < pages - 1: page += 1
+            if choice in ('<', 'prev') and page > 0: page -= 1
+            elif choice in ('>', 'next') and page < pages - 1: page += 1
             elif choice.isdigit() and 1 <= int(choice) <= len(self.batch):
                 outcome = self.batch_results[int(choice) - 1]
                 if "sequence" not in outcome: self.error = f"{self.batch[int(choice) - 1].name} was not run."; continue
@@ -527,12 +527,12 @@ class ExecuteMenuState(State):
         per_page = max(1, ui.rows - 2 - 3); pages = math.ceil(len(lines) / per_page); page = 0  # under the heading, the step and a blank line
         while True:
             page_text = f"Page {page + 1}/{pages}" if pages > 1 else ""
-            nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
+            nav = "< >" if pages > 1 else None
             body = [pad(paint_title(heading), ui.columns - len(page_text)) + page_text, step_line, ""] + lines[page * per_page:(page + 1) * per_page]
             choice = self._render_screen(context, None, body, [nav, "[B]ack"], "Step Message", "Enter command: ").lower()
             if choice == 'b': return
-            if choice in ('p', 'prev') and page > 0: page -= 1
-            elif choice in ('n', 'next') and page < pages - 1: page += 1
+            if choice in ('<', 'prev') and page > 0: page -= 1
+            elif choice in ('>', 'next') and page < pages - 1: page += 1
             elif choice: self.error = "Invalid command."
 
     def _layouts_for(self, context, *test_messages) -> dict:

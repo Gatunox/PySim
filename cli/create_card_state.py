@@ -261,14 +261,14 @@ class CreateCardState(State):
             body = [f"  Current Selection: {current_val or 'Not Set'}", ""]
             for i, name in enumerate(page_opts, start=start): body.append(f"  {i+1}. {name}")
             
-            nav_group = "[P]rev Page  [N]ext Page" if total_pages > 1 else None
+            nav_group = "< >" if total_pages > 1 else None
             commands = [nav_group, "[C]ancel"]
             page_info = f"Page {list_page+1}/{total_pages}"
             choice = self._render_screen(context, title, body, commands, page_info, "Enter number or command: ")
             self.error = ""
             if choice.lower() == 'c': return None
-            if choice.lower() in ['p', 'prev'] and list_page > 0: list_page -= 1; continue
-            if choice.lower() in ['n', 'next'] and list_page < total_pages - 1: list_page += 1; continue
+            if choice.lower() in ['<', 'prev'] and list_page > 0: list_page -= 1; continue
+            if choice.lower() in ['>', 'next'] and list_page < total_pages - 1: list_page += 1; continue
             try:
                 selection_index = int(choice) - 1
                 if 0 <= selection_index < len(options): return options[selection_index]
@@ -293,7 +293,7 @@ class CreateCardState(State):
             body = ["  Please review the card details:", ""]
             body.extend(page_fields)
             
-            nav_group = "[P]rev Page  [N]ext Page" if total_pages > 1 else None
+            nav_group = "< >" if total_pages > 1 else None
             action_group = "[Y]es (Save) | [N]o (Discard)"
             commands = [nav_group, action_group]
             body_pagination_text = f"Page {self.confirm_page_index + 1}/{total_pages}" if total_pages > 1 else ""
@@ -306,6 +306,6 @@ class CreateCardState(State):
             if choice.lower() in ['n', 'no']:
                 context.notice = "Card creation discarded."; return 'back'
             if total_pages > 1:
-                if choice.lower() in ['p', 'prev'] and self.confirm_page_index > 0: self.confirm_page_index -= 1; continue
-                if choice.lower() in ['n', 'next'] and self.confirm_page_index < total_pages - 1: self.confirm_page_index += 1; continue
+                if choice.lower() in ['<', 'prev'] and self.confirm_page_index > 0: self.confirm_page_index -= 1; continue
+                if choice.lower() in ['>', 'next'] and self.confirm_page_index < total_pages - 1: self.confirm_page_index += 1; continue
             self.error = "Invalid choice."

@@ -44,13 +44,13 @@ class SelectConnectionMenuState(State):
         while True:
             start = self.page * ui.page_size(10); on_page = connections[start : start + ui.page_size(10)]
             title = f"Select a Connection to {self.action.title()}"; body = [f"  {i+1}. {conn}" for i, conn in enumerate(on_page, start=start)]
-            nav = "[P]rev Page  [N]ext Page" if total_pages > 1 else None
+            nav = "< >" if total_pages > 1 else None
             pagination_text = f"Page {self.page + 1}/{total_pages}" if total_pages > 1 else ""
             choice = self._render_screen(context, title, body, [nav, "[B]ack"], "Select Connection", "Enter selection: ", body_top_right_text=pagination_text)
             self.error = ""
             if choice == 'b': return context.back_to_previous_state()
-            if choice in ['p', 'prev'] and self.page > 0: self.page -= 1; continue
-            if choice in ['n', 'next'] and self.page < total_pages - 1: self.page += 1; continue
+            if choice in ['<', 'prev'] and self.page > 0: self.page -= 1; continue
+            if choice in ['>', 'next'] and self.page < total_pages - 1: self.page += 1; continue
             try:
                 index = int(choice) - 1
                 if 0 <= index < len(connections):

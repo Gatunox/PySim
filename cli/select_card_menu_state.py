@@ -52,7 +52,7 @@ class SelectCardMenuState(State):
             title = f"Select a Card to {self.action.title()}"
             body = [f"  {i+1}. {card.name} (PAN: {card.pan})" for i, card in enumerate(cards_on_page, start=start_index)]
 
-            nav_group = "[P]rev Page  [N]ext Page" if total_pages > 1 else None
+            nav_group = "< >" if total_pages > 1 else None
             commands = [nav_group, "[B]ack"]
             page_info = "Select Card"
             prompt = "Enter number or command: "
@@ -63,8 +63,8 @@ class SelectCardMenuState(State):
             choice = choice_str.lower()
             
             if choice == 'b': return context.back_to_previous_state()
-            if choice == 'p' and self.page > 0: self.page -= 1; continue
-            if choice == 'n' and self.page < total_pages - 1: self.page += 1; continue
+            if choice == '<' and self.page > 0: self.page -= 1; continue
+            if choice == '>' and self.page < total_pages - 1: self.page += 1; continue
 
             try:
                 index = int(choice) - 1

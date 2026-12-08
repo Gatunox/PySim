@@ -166,15 +166,13 @@ class CreateMessageTemplateState(State):
                 body.append(padded_first_line); body.extend(page_lines[1:])
             else:
                 body.extend(page_lines)
-            nav_cmds = ["[P]rev Page"] if self.mti_list_page > 0 else []
-            if self.mti_list_page < total_pages - 1: nav_cmds.append("[N]ext Page")
-            commands = [" | ".join(nav_cmds), "[B]ack"]; page_info = "Select MTI"
+            commands = ["< >" if total_pages > 1 else None, "[B]ack"]; page_info = "Select MTI"
             choice_str = self._render_screen(context, title, body, commands, page_info, "Enter number or command: ")
             choice = choice_str.lower()
             self.error = ""
             if choice == 'b': return False
-            if choice == 'p' and self.mti_list_page > 0: self.mti_list_page -= 1; continue
-            if choice == 'n' and self.mti_list_page < total_pages - 1: self.mti_list_page += 1; continue
+            if choice == '<' and self.mti_list_page > 0: self.mti_list_page -= 1; continue
+            if choice == '>' and self.mti_list_page < total_pages - 1: self.mti_list_page += 1; continue
             try:
                 self.temp_data['mti'] = mti_list[int(choice_str) - 1][0]
                 return True
@@ -198,9 +196,8 @@ class CreateMessageTemplateState(State):
                 body.append(f"    {i+1}. DE-{de_num:<3} ({de_name})"[:ui.columns])
             
             action_hint = "Actions: /delete"
-            nav_cmds = ["[P]rev Page"] if self.element_page > 0 else ["[P]rev Step"]
-            if self.element_page < total_pages - 1: nav_cmds.append("[N]ext Page")
-            nav_cmds.append("[D]one")
+            nav_cmds = ["< >"] if total_pages > 1 else []
+            nav_cmds += ["[P]rev Step", "[D]one"]
             
             commands = [" | ".join(nav_cmds), "[B]ack (Cancel)"]; page_info = "Configure Elements"
             pagination_text = f"Page {self.element_page + 1}/{total_pages}" if total_pages > 1 else ""
@@ -210,11 +207,9 @@ class CreateMessageTemplateState(State):
             self.error = ""
             if choice == 'b': return 'discard_and_back'
             if choice == 'd': self.page += 1; return None
-            if choice == 'p':
-                if self.element_page > 0: self.element_page -= 1
-                else: self.page -= 1
-                return None
-            if choice == 'n' and self.element_page < total_pages - 1: self.element_page += 1; return None
+            if choice == 'p': self.page -= 1; return None
+            if choice == '<' and self.element_page > 0: self.element_page -= 1; return None
+            if choice == '>' and self.element_page < total_pages - 1: self.element_page += 1; return None
                 
             if choice.startswith('/'):
                 cmd = choice[1:]

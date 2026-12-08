@@ -87,7 +87,7 @@ class SelectKeyMenuState(State):
             bank_name = next((b.name for b in context.bank_manager.data if b.fiid == fiid), "Unknown Bank")
             body.append(f"  {i+1}. {fiid} ({bank_name})")
 
-        nav_group = "[P]rev Page  [N]ext Page" if total_pages > 1 else None
+        nav_group = "< >" if total_pages > 1 else None
         commands = [nav_group, "[B]ack"]
         page_info = "Select FIID"
         pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
@@ -98,8 +98,8 @@ class SelectKeyMenuState(State):
         choice = choice_str.lower()
         
         if choice == 'b': return 'back'
-        if choice == 'p' and self.list_page > 0: self.list_page -= 1; return None
-        if choice == 'n' and self.list_page < total_pages - 1: self.list_page += 1; return None
+        if choice == '<' and self.list_page > 0: self.list_page -= 1; return None
+        if choice == '>' and self.list_page < total_pages - 1: self.list_page += 1; return None
 
         try:
             index = int(choice) - 1
@@ -127,7 +127,7 @@ class SelectKeyMenuState(State):
             kcv, _ = calculate_kcv(zpk_obj.digits)
             body.append(f"  {i+1}. {zpk_obj.digits} (KCV: {kcv})")
 
-        nav_group = "[P]rev Page  [N]ext Page" if total_pages > 1 else None
+        nav_group = "< >" if total_pages > 1 else None
         commands = [nav_group, "[B]ack"]
         page_info = "Select ZPK"
         pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
@@ -138,8 +138,8 @@ class SelectKeyMenuState(State):
         choice = choice_str.lower()
         
         if choice == 'b': return 'back'
-        if choice == 'p' and self.list_page > 0: self.list_page -= 1; return None
-        if choice == 'n' and self.list_page < total_pages - 1: self.list_page += 1; return None
+        if choice == '<' and self.list_page > 0: self.list_page -= 1; return None
+        if choice == '>' and self.list_page < total_pages - 1: self.list_page += 1; return None
 
         try:
             index = int(choice) - 1

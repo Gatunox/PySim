@@ -51,7 +51,7 @@ class SelectPrefixMenuState(State):
             for i, prefix in enumerate(prefixes_on_page, start=start_index):
                 body.append(f"  {i+1}. {self._label(context, prefix)} - {len(prefix.bins)} BINs")
 
-            nav_group = "[P]rev Page  [N]ext Page" if total_pages > 1 else None
+            nav_group = "< >" if total_pages > 1 else None
             commands = [nav_group, "[B]ack"]
             page_info = "Select Prefix"
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
@@ -62,8 +62,8 @@ class SelectPrefixMenuState(State):
             choice = choice_str.lower()
             
             if choice == 'b': return context.back_to_previous_state()
-            if choice == 'p' and self.list_page > 0: self.list_page -= 1; continue
-            if choice == 'n' and self.list_page < total_pages - 1: self.list_page += 1; continue
+            if choice == '<' and self.list_page > 0: self.list_page -= 1; continue
+            if choice == '>' and self.list_page < total_pages - 1: self.list_page += 1; continue
 
             try:
                 index = int(choice) - 1

@@ -63,7 +63,7 @@ Everything is saved as JSON in `data/` as soon as you confirm it. A file that ca
 
 - **Menus:** type the option number. `B` always goes back.
 - **Banks, prefixes, keys, cards and connections:** a menu with 1. Create, 2. Modify, 3. Delete.
-- **Templates, test messages and sequences:** a list; type an item's number to view it. Actions start with `/`: `/new`, `/modify`, `/copy`, `/delete`, or just their first letter (`/n`, `/m`, `/c`, `/d`). Long lists have pages, with `N` / `P` or `>` / `<`.
+- **Templates, test messages and sequences:** a list; type an item's number to view it. Actions start with `/`: `/new`, `/modify`, `/copy`, `/delete`, or just their first letter (`/n`, `/m`, `/c`, `/d`). Long lists and long screens have pages: `>` and `<` turn them, everywhere. `N` and `P` are only for the next and previous step of a wizard.
 - **Editors:** these are wizards, one step per screen. `N` goes to the next step, `P` to the previous one, `D` finishes, and `B` cancels without saving. Each editor ends on a review screen where you save or discard.
 
 ### Order to set things up
