@@ -6,7 +6,7 @@ from .ui import ui, paginate_blocks
 from core.models import TestSequence
 from lib.log import get_logger, trace_calls
 from lib.sequence_runner import step_label
-from lib.colors import paint, pad, paint_arrow, paint_connection, paint_footer, paint_actions
+from lib.colors import paint, pad, paint_arrow, paint_connection, paint_footer, paint_actions, paint_title
 from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags, fit_tag_lines, wrap_with_tags
 
 logger = get_logger(__name__)
@@ -43,7 +43,7 @@ class ConfigureSequenceMenuState(State):
         main_content_height = ui.rows - 2
         main_content = []
         if title:
-            main_content.extend([title, ""])
+            main_content.extend([paint_title(title), ""])
         if body_top_right_text and body_content:
             first_line = body_content[0] if body_content else ""
             padded_first_line = pad(first_line, ui.columns - len(body_top_right_text)) + body_top_right_text

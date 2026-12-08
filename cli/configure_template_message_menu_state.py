@@ -4,7 +4,7 @@ import math
 import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
 from core.models import MessageTemplate
 from lib.log import get_logger, trace_calls
 
@@ -41,7 +41,7 @@ class ConfigureTemplateMessageMenuState(State):
             last_line = hint_line_content
         main_content_height = ui.rows - 2
         main_content = []
-        if title: main_content.extend([title, ""])
+        if title: main_content.extend([paint_title(title), ""])
         if body_top_right_text and body_content:
             first_line = body_content[0] if body_content else ""
             padded_first_line = first_line.ljust(ui.columns - len(body_top_right_text)) + body_top_right_text

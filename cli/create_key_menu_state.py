@@ -4,7 +4,7 @@ import logging
 import math
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
 from core.models import ZPKValue, Keys
 from lib.validators import is_valid_zpk_length, is_hexadecimal
 from lib.crypto import calculate_kcv
@@ -53,7 +53,7 @@ class CreateKeyMenuState(State):
         
         main_content_height = ui.rows - 2
         main_content = []
-        if title: main_content.extend([title, ""])
+        if title: main_content.extend([paint_title(title), ""])
         main_content.extend(body_content)
         padding = main_content_height - len(main_content)
         if padding > 0: main_content.extend([""] * padding)

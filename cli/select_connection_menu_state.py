@@ -5,7 +5,7 @@ import math
 import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
 from core.models import ConnectionValue
 from lib.log import get_logger, trace_calls
 
@@ -33,7 +33,7 @@ class SelectConnectionMenuState(State):
         if self.error: last_line = f"Error: {self.error}"; second_to_last_line = hint
         else: last_line = hint; second_to_last_line = ""
         main_h = ui.rows - 2; main_c = []
-        if title: main_c.extend([title, ""])
+        if title: main_c.extend([paint_title(title), ""])
         if body_top_right_text and body_content:
             first = body_content[0] if body_content else ""; padded = first.ljust(ui.columns - len(body_top_right_text)) + body_top_right_text
             main_c.append(padded); main_c.extend(body_content[1:])

@@ -5,7 +5,7 @@ import copy
 import math
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
 from core.models import Card, CardType, CardEMVData
 from lib.emv_definitions import CARD_BRANDS
 from lib.validators import (
@@ -44,7 +44,7 @@ class CreateCardState(State):
         if self.error: second_to_last_line, last_line = hint_line_content, f"Error: {self.error}"
         else: second_to_last_line, last_line = "", hint_line_content
         main_content_height = ui.rows - 2; main_content = []
-        if title: main_content.extend([title, ""])
+        if title: main_content.extend([paint_title(title), ""])
         if body_top_right_text and body_content:
             first_line = body_content[0] if body_content else ""
             padded_first_line = first_line.ljust(ui.columns - len(body_top_right_text)) + body_top_right_text

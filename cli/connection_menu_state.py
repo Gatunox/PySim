@@ -6,7 +6,7 @@ import queue
 import threading
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -46,7 +46,7 @@ class ConnectionMenuState(State):
         
         main_content_height = ui.rows - 2
         main_content = []
-        if title: main_content.extend([title, ""])
+        if title: main_content.extend([paint_title(title), ""])
         main_content.extend(body_content)
         padding = main_content_height - len(main_content)
         if padding > 0: main_content.extend([""] * padding)

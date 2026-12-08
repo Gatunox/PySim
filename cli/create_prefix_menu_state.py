@@ -4,7 +4,7 @@ import logging
 import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
 from core.models import Prefix, BINValue
 from lib.validators import is_valid_fiid_length, is_numeric, is_valid_bin_length
 from lib.log import get_logger, trace_calls
@@ -35,7 +35,7 @@ class CreatePrefixMenuState(State):
         if self.error: second_to_last_line, last_line = hint_line_content, f"Error: {self.error}"
         else: second_to_last_line, last_line = "", hint_line_content
         main_content_height = ui.rows - 2; main_content = []
-        if title: main_content.extend([title, ""])
+        if title: main_content.extend([paint_title(title), ""])
         main_content.extend(body_content)
         padding = main_content_height - len(main_content)
         if padding > 0: main_content.extend([""] * padding)

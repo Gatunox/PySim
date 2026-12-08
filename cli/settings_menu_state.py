@@ -2,7 +2,7 @@
 
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui, MIN_ROWS, MAX_ROWS, MIN_COLUMNS, MAX_COLUMNS
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
 from lib.log import get_logger, trace_calls
 import json
 import logging
@@ -43,7 +43,7 @@ class SettingsMenuState(State):
         context.add_previous_state(self)
 
         body_content = [
-            "Settings Menu:",
+            paint_title("Settings Menu:"),
             "",
             "  1. Configure Max Rows",
             "  2. Configure Max Columns",

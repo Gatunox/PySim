@@ -7,7 +7,7 @@ from core.models import TestMessage
 from core.types import TestCaseValueType
 from lib.log import get_logger, trace_calls
 from lib.definitions import get_definitions
-from lib.colors import paint_from, pad, paint_connection, paint_footer, paint_actions
+from lib.colors import paint_from, pad, paint_connection, paint_footer, paint_actions, paint_title
 from lib.tags import parse_tags, all_tags, wrap_with_tags, fit_tag_lines
 
 logger = get_logger(__name__)
@@ -46,7 +46,7 @@ class ConfigureTestMessageMenuState(State):
             last_line = hint_line_content
         main_content_height = ui.rows - 2
         main_content = []
-        if title: main_content.extend([title, ""])
+        if title: main_content.extend([paint_title(title), ""])
         if body_top_right_text and body_content:
             first_line = body_content[0] if body_content else ""
             padded_first_line = pad(first_line, ui.columns - len(body_top_right_text)) + body_top_right_text

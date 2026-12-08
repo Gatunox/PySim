@@ -2,7 +2,7 @@ import unittest
 from unittest import mock
 
 from lib import colors
-from lib.colors import ANSI, pad, paint_actions, paint_arrow, paint_connection, paint_footer, paint_status, visible_len
+from lib.colors import ANSI, pad, paint_actions, paint_arrow, paint_connection, paint_footer, paint_status, paint_title, visible_len
 from lib.tags import fit_tag_lines, wrap_with_tags
 
 TAGS = ["CASHBACK", "COMPRA", "CONTACTLESS", "CUOTAS SIN INTERES", "EMV", "INTERNACIONAL", "NO PRESENCIAL"]
@@ -45,9 +45,14 @@ class TestScreenColors(unittest.TestCase):
         self.assertEqual(paint_connection("Disconnected"), "\x1b[31mDisconnected\x1b[0m")
         self.assertEqual(paint_connection("[Errno 61] Connection refused"), "\x1b[31m[Errno 61] Connection refused\x1b[0m")
 
-    def test_footer_keys(self, _):
-        self.assertEqual(paint_footer("[R]un Sequence | [B]ack     Preparation"),
-                         "[\x1b[36mR\x1b[0m]un Sequence | [\x1b[36mB\x1b[0m]ack     Preparation")
+    def test_footer_commands(self, _):
+        self.assertEqual(paint_footer("[R]un Sequence | [P]rev Page  [N]ext Page | [B]ack (Cancel)     Preparation"),
+                         "\x1b[36m[R]un Sequence\x1b[0m | \x1b[36m[P]rev Page\x1b[0m  \x1b[36m[N]ext Page\x1b[0m"
+                         " | \x1b[36m[B]ack (Cancel)\x1b[0m     Preparation")
+        self.assertEqual(paint_footer("< > | Done | Back (Cancel)     Configure Steps"), "< > | Done | Back (Cancel)     Configure Steps")
+
+    def test_title(self, _):
+        self.assertEqual(paint_title("Main Menu:"), "\x1b[1;93mMain Menu:\x1b[0m")
 
     def test_arrows(self, _):
         self.assertEqual(paint_arrow("  #1. → buy (0200)"), "  #1. \x1b[35m→\x1b[0m buy (0200)")

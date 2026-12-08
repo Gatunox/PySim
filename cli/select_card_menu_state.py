@@ -5,7 +5,7 @@ import math
 import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
 from lib.log import get_logger, trace_calls
 from lib.emv_definitions import CARD_BRANDS
 
@@ -42,7 +42,7 @@ class SelectCardMenuState(State):
         
         main_content_height = ui.rows - 2
         main_content = []
-        if title: main_content.extend([title, ""])
+        if title: main_content.extend([paint_title(title), ""])
         # --- This logic handles the top-right text for pagination ---
         if body_top_right_text and body_content:
             first_line = body_content[0] if body_content else ""

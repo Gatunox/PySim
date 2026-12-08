@@ -2,7 +2,7 @@
 
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_connection, paint_footer, paint_actions, paint_title
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -42,7 +42,7 @@ class MainMenuState(State):
         context.previous_state.clear()
         context.add_previous_state(self)
 
-        body_content = ["Main Menu:", "", "  1. Execute Tests", "  2. Configure Messages/Tests", "  3. Connections", "  4. Settings"]
+        body_content = [paint_title("Main Menu:"), "", "  1. Execute Tests", "  2. Configure Messages/Tests", "  3. Connections", "  4. Settings"]
         commands = ["[E]xit"]; page_info = "Main Menu"; prompt = "Enter your choice: "
         
         while True:

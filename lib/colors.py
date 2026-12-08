@@ -9,7 +9,7 @@ import re
 import sys
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96"}
+CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "title": "1;93"}
 STATUS_COLORS = {"Pass": "green", "Warning": "yellow", "Fail": "red"}
 
 
@@ -42,9 +42,14 @@ def paint_connection(status: str) -> str:
     return paint(status, "red")
 
 
+def paint_title(title: str) -> str:
+    """A screen title, in bold light yellow."""
+    return paint(title, "title")
+
+
 def paint_footer(line: str) -> str:
-    """The command keys of a footer: the R in [R]un Sequence, the B in [B]ack."""
-    return re.sub(r"\[([A-Za-z])\]", lambda m: f"[{paint(m.group(1), 'cyan')}]", line)
+    """The commands of a footer that have a key: [R]un Sequence, [B]ack (Cancel)... up to the next ' | ' or wide gap."""
+    return re.sub(r"\[[A-Za-z]\].*?(?=\s\|\s|\s{2,}|$)", lambda m: paint(m.group(0), "cyan"), line)
 
 
 def paint_actions(lines: list[str]) -> list[str]:

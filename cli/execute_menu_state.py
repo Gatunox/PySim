@@ -19,7 +19,7 @@ from lib.iso_message import ISOMessage
 from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, APPROVE, WILDCARD_ROLES
 from lib import subfields
-from lib.colors import paint, paint_status, pad, paint_arrow, paint_connection, paint_footer, paint_actions
+from lib.colors import paint, paint_status, pad, paint_arrow, paint_connection, paint_footer, paint_actions, paint_title
 from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags, fit_tag_lines
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
@@ -64,8 +64,8 @@ class ExecuteMenuState(State):
         else: s_last, last = "", hint
         main_h = ui.rows - 2; main_c = []
         if title:
-            if isinstance(title, list): main_c.extend(title)
-            else: main_c.append(title)
+            if isinstance(title, list): main_c.extend([paint_title(title[0])] + title[1:])
+            else: main_c.append(paint_title(title))
             main_c.append("")
         if body_top_right_text and body_content:
             first = body_content[0] if body_content else ""; padded_first = pad(first, ui.columns - len(body_top_right_text)) + body_top_right_text
@@ -491,7 +491,7 @@ class ExecuteMenuState(State):
             elif self.execution_page == total_pages - 1: pagination_controls = f"< {page_text}  "
             else: pagination_controls = f"< {page_text} >"
 
-        body = [f"{title}".ljust(ui.columns - len(pagination_controls)) + pagination_controls, f"  {self.active_sequence.name}{run_text}", "", "Steps:"]
+        body = [pad(paint_title(title), ui.columns - len(pagination_controls)) + pagination_controls, f"  {self.active_sequence.name}{run_text}", "", "Steps:"]
         start_index = self.execution_page * ui.page_size(EXECUTION_STEPS_PER_PAGE)
         steps_on_page = steps[start_index : start_index + ui.page_size(EXECUTION_STEPS_PER_PAGE)]
         for i, step in enumerate(steps_on_page, start=start_index):
