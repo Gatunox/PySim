@@ -1,6 +1,6 @@
 # PySim
 
-An ISO 8583 simulator for the terminal. PySim builds, sends, receives and validates card payment messages, as the acquirer (it sends requests) or as the issuer (it answers them), from templates and test sequences you define. It needs nothing but the Python standard library.
+An ISO 8583 simulator for the terminal. PySim builds, sends, receives and validates card payment messages, as the acquirer (it sends requests) or as the issuer (it answers them), from templates and test sequences you define. Sequences run from its screens, or from a script or CI job with `pysim.py run`, which returns an exit code. It needs nothing but the Python standard library.
 
 ## Quick start
 
@@ -254,6 +254,9 @@ It also shows where to report bugs and the app version (the checkout's last comm
 - **Test sequences** chain test messages into request/response exchanges:
   - Responses are checked against what was expected: Pass, Warning (missing or extra DEs) or Fail (different MTI or values).
   - A sequence can be run up to 10 times in a row.
+  - `/all` runs every sequence of a group, a sub-group or a tag search, with a summary.
+- **Running without screens.** `pysim.py run <sequence|group|group.subgroup>` or `--tags`, for scripts and CI. It prints one line per sequence and exits with `0` (all passed), `1` (one failed) or `2` (wrong arguments or no connection).
+- **Echo requests.** An 0800 from the host is answered with an 0810, during a run and between runs.
 - **EMV.** For chip entry modes (DE-22 `05x` or `07x`), DE-55 carries an ARQC calculated from the card's IMK-AC:
   - Visa CVN 10 and 18/22;
   - M/Chip CVN 10, 11, 14 and 15.
