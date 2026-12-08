@@ -86,7 +86,8 @@ class ExecuteMenuState(State):
     @trace_calls
     def handle_input(self, context):
         breadcrumb = "Execute Tests"; context.add_breadcrumbs_menu(breadcrumb); context.add_previous_state(self)
-        if not self.resume: self._reset_state()
+        if self.resume: self._wait_for_connection(context)
+        else: self._reset_state()
         self.resume = False
         while True:
             context.process_network_events()
@@ -125,6 +126,19 @@ class ExecuteMenuState(State):
             self.error = "Invalid selection."
         except ValueError: self.error = "Invalid command."
         return None
+
+    def _wait_for_connection(self, context):
+        """Back from Connect: waits, as the Connection menu does, until the connection is up, listening or failed."""
+        if not context.simulator or context.is_connected(): return
+        is_client = context.simulator.connection.connection_type == 'client'  # a failed connection clears context.simulator
+        print("\nConnecting...", flush=True)
+        start = time.time()
+        while time.time() - start < 10 and not (context.is_connected() or context.connection_info or context.error_message):
+            context.process_network_events(); time.sleep(0.1)
+        context.process_network_events()
+        if is_client and not context.is_connected():
+            self.error = f"Could not connect: {context.error_message or 'timed out'}"
+            context.disconnect()
 
     @trace_calls
     def _phase_select_group(self, context):
