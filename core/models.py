@@ -259,13 +259,14 @@ class TestMessage:
 class TestSequence:
     """An ordered sequence of test message names to be executed."""
     name: str
-    steps: List[str] = field(default_factory=list)  # List of TestMessage names
+    steps: List[str] = field(default_factory=list)  # TestMessage names, and wildcard steps (lib/sequence_runner.py)
+    role: str = "acquirer"  # acquirer sends the requests, issuer receives them
     def to_dict(self) -> Dict[str, Any]:
-        return {"name": self.name, "steps": self.steps}
+        return {"name": self.name, "role": self.role, "steps": self.steps}
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'TestSequence':
         steps = data.get("steps", [])
-        return cls(name=data.get("name", ""), steps=steps)
+        return cls(name=data.get("name", ""), steps=steps, role=data.get("role", "acquirer"))
 
 @dataclass
 class CardEMVData:

@@ -1,6 +1,8 @@
 # file: lib/iso_message.py (CORRECTED)
 
 import logging
+import random
+from datetime import datetime, timezone
 from .iso_elements import ISODataElement, ISOElementFactory
 from .definitions import ISO
 from .log import trace_calls
@@ -80,24 +82,19 @@ class ISOMessage:
     
     @classmethod
     @trace_calls
-    def create_echo_response(cls, request_msg):
-        """Creates a basic response message by echoing the request."""
-        # --- THE FIX IS APPLIED HERE ---
-        
-        response_mti = request_msg.mti[:2] + '1' + request_msg.mti[3]
+    def create_echo_response(cls, request_msg, response_code: str = "00"):
+        """The request answered with itself: the response MTI, DE-39 `response_code`, DE-38 an authorization code
+        when approved (none when declined), and DE-7 the current time when the request carries it."""
+        mti = request_msg.mti
+        response_mti = mti[:2] + str(int(mti[2]) + 1) + mti[3]  # 0200 -> 0210, 0420 -> 0430
         response_msg = cls(response_mti, request_msg.definitions)
-        factory = ISOElementFactory(request_msg.definitions) # Need the factory to create elements
-
-        # Copy elements from the request
+        factory = ISOElementFactory(request_msg.definitions)
         for de_num, element in request_msg.elements.items():
-            if de_num != 1: # Don't copy bitmap
-                # Create a new element object using the factory
-                new_element = factory.get_element(de_num, element.value)
-                # Add the object, which is the correct API usage
-                response_msg.add_data_element(new_element)
-        
-        # Create and add the response code element
-        response_code_element = factory.get_element(39, "00") # '00' for success
-        response_msg.add_data_element(response_code_element)
-        
+            if de_num not in (1, 38):  # not the bitmap, nor an authorization code the request may carry
+                response_msg.add_data_element(factory.get_element(de_num, element.value))
+        if 7 in request_msg.elements:
+            response_msg.add_data_element(factory.get_element(7, datetime.now(timezone.utc).strftime("%m%d%H%M%S")))
+        if response_code == "00":
+            response_msg.add_data_element(factory.get_element(38, f"{random.randint(0, 999999):06d}"))
+        response_msg.add_data_element(factory.get_element(39, response_code))
         return response_msg

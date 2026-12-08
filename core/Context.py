@@ -186,32 +186,34 @@ class Context:
         logger.info("Context: Disconnect complete.")
 
     def process_network_events(self):
-        try:
-            event, payload = self.event_queue.get_nowait()
-            logger.debug(f"Context received event: {event} with payload: {payload}")
-            if event == 'listening':
-                self.is_connected_flag = False
-                self.connection_info = f"Listening on {payload}"
-                self.clear_error()
-            elif event == 'connected':
-                self.is_connected_flag = True
-                if self.simulator and self.simulator.connection.connection_type == 'server':
-                    self.connection_info = f"Accepted client {payload}"
-                else:
-                    self.connection_info = f"Connected to {payload}"
-                self.clear_error()
-            elif event == 'disconnected':
-                if self.simulator and self.simulator.connection.connection_type == 'server':
+        """Applies every network event waiting in the queue (connected, listening, disconnected, errors)."""
+        while True:
+            try:
+                event, payload = self.event_queue.get_nowait()
+                logger.debug(f"Context received event: {event} with payload: {payload}")
+                if event == 'listening':
                     self.is_connected_flag = False
-                    self.connection_info = f"Listening on {self.simulator.connection.ip}:{self.simulator.connection.port}"
-                else:
-                    self.disconnect()
-            elif event == 'connection_error':
-                self.is_connected_flag = False
-                self.error_message = payload
-                self.simulator = None
-        except queue.Empty:
-            pass
+                    self.connection_info = f"Listening on {payload}"
+                    self.clear_error()
+                elif event == 'connected':
+                    self.is_connected_flag = True
+                    if self.simulator and self.simulator.connection.connection_type == 'server':
+                        self.connection_info = f"Accepted client {payload}"
+                    else:
+                        self.connection_info = f"Connected to {payload}"
+                    self.clear_error()
+                elif event == 'disconnected':
+                    if self.simulator and self.simulator.connection.connection_type == 'server':
+                        self.is_connected_flag = False
+                        self.connection_info = f"Listening on {self.simulator.connection.ip}:{self.simulator.connection.port}"
+                    else:
+                        self.disconnect()
+                elif event == 'connection_error':
+                    self.is_connected_flag = False
+                    self.error_message = payload
+                    self.simulator = None
+            except queue.Empty:
+                return
 
     def get_connection_status(self) -> str:
         if self.error_message:

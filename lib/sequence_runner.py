@@ -8,9 +8,45 @@ COMPARED_VALUE_TYPES = {TestCaseValueType.FIXED, TestCaseValueType.FROM_CARD, Te
                         TestCaseValueType.INCREMENT, TestCaseValueType.SUBFIELDS}
 
 
+# Wildcard steps: they go after a request step and stand for its response.
+ANY_RESPONSE = "* Any response"  # acquirer: waits for the response and accepts it without checking its fields
+APPROVE = "* Approve"            # issuer: answers with the request itself, approved (DE-39 00)
+DECLINE = "* Decline"            # issuer: answers with the request itself, declined (DE-39 05)
+WILDCARD_ROLES = {ANY_RESPONSE: "acquirer", APPROVE: "issuer", DECLINE: "issuer"}
+
+
 def is_response_mti(mti: str) -> bool:
     """Third MTI digit (message function) is odd for responses: 1 response, 3 advice response, 5/7 acknowledgements."""
     return len(mti) == 4 and mti[2] in "1357"
+
+
+def is_response_step(mti: str | None) -> bool:
+    """A response test message or a wildcard (which stands for a response)."""
+    return bool(mti) and (mti in WILDCARD_ROLES or is_response_mti(mti))
+
+
+def step_mti(step: str, test_messages, templates) -> str | None:
+    """The MTI of a step's test message (from its template); a wildcard step is its own name; None when unknown."""
+    if step in WILDCARD_ROLES:
+        return step
+    tm = next((t for t in test_messages if t.name == step), None)
+    template = next((t for t in templates if tm and t.name == tm.template_name), None)
+    return template.mti if template else None
+
+
+def step_arrow(role: str, mti: str | None) -> str:
+    """'→' for a step PySim sends, '←' for one it receives, ' ' when unknown: the acquirer sends requests, the issuer responses."""
+    if not mti:
+        return " "
+    return "←" if is_response_step(mti) == (role == "acquirer") else "→"
+
+
+def step_label(step: str, role: str, test_messages, templates) -> str:
+    """A step as lists show it: '→ purchase (0200)', '← * Any response'."""
+    mti = step_mti(step, test_messages, templates)
+    if step in WILDCARD_ROLES:
+        return f"{step_arrow(role, mti)} {step}"
+    return f"{step_arrow(role, mti)} {step} ({mti or 'not found'})"
 
 
 def plan_steps(mtis: list) -> list[tuple[str, int, int | None]]:
@@ -23,9 +59,9 @@ def plan_steps(mtis: list) -> list[tuple[str, int, int | None]]:
     plan, i = [], 0
     while i < len(mtis):
         mti = mtis[i]
-        if mti and is_response_mti(mti):
+        if is_response_step(mti):
             plan.append(("orphan", i, None)); i += 1
-        elif mti and i + 1 < len(mtis) and mtis[i + 1] and is_response_mti(mtis[i + 1]):
+        elif mti and i + 1 < len(mtis) and is_response_step(mtis[i + 1]):
             plan.append(("pair", i, i + 1)); i += 2
         else:
             plan.append(("single", i, None)); i += 1

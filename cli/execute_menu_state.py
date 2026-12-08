@@ -17,7 +17,7 @@ from lib.message_generator import MessageGenerator
 from lib.transaction_logger import log_transaction
 from lib.iso_message import ISOMessage
 from lib.formats import get_format
-from lib.sequence_runner import plan_steps, validate_message
+from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, APPROVE, WILDCARD_ROLES
 from lib import subfields
 from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags, fit_tag_lines
 from lib.definitions import get_definitions
@@ -211,6 +211,7 @@ class ExecuteMenuState(State):
 
     @trace_calls
     def _phase_configure_run(self, context):
+        self.execution_role = self.active_sequence.role  # set when the sequence is configured
         body = ["  Configuration Options:", "", f"    Role:    {self.execution_role.capitalize()}", f"    Timeout: {self.timeout_option.capitalize()}{f' ({self.custom_timeout}s)' if self.timeout_option == 'custom' else f' ({DEFAULT_TIMEOUT}s)' if self.timeout_option == 'default' else ''}", ""]
         tags = sorted(sequence_tags(self.active_sequence, context.test_message_manager.data))
         body[-1:-1] = fit_tag_lines("    Tags:    ", tags, ui.columns, MAX_ITEM_LINES)
@@ -220,12 +221,12 @@ class ExecuteMenuState(State):
         body.append(f"  Steps of {self.active_sequence.name}:".ljust(ui.columns - len(page_text)) + page_text)
         start = self.step_list_page * per_page
         for i, name in enumerate(steps[start:start + per_page], start=start):
-            tm = next((t for t in context.test_message_manager.data if t.name == name), None)
-            body.append(f"    #{i+1}. {name} ({self._mti_for(context, tm) or 'not found'})"[:ui.columns])
+            label = step_label(name, self.execution_role, context.test_message_manager.data, context.message_template_manager.data)
+            body.append(f"    #{i+1}. {label}"[:ui.columns])
         nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
         can_connect = not context.is_connected() and not context.simulator
         cmds = ["[R]un Sequence", "[C]onnect" if can_connect else None, nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
-        hint = f"Actions: /role /timeout;  Run: R [times], up to {MAX_REPETITIONS} (R alone runs once)"
+        hint = f"Actions: /timeout;  Run: R [times], up to {MAX_REPETITIONS} (R alone runs once)"
         choice = self._render_screen(context, None, body, cmds, page_info, prompt, action_hint=hint).lower()
         if choice == 'b': self.phase = 5 if self.search_tags else 2; self.step_list_page = 0; return
         if choice in ('p', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
@@ -235,13 +236,13 @@ class ExecuteMenuState(State):
             if len(words) > 2 or (len(words) == 2 and not (words[1].isdigit() and 1 <= int(words[1]) <= MAX_REPETITIONS)):
                 self.error = f"Repetitions must be a number from 1 to {MAX_REPETITIONS}."; return
             self.repetitions = int(words[1]) if len(words) == 2 else 1
+            context.process_network_events()  # a client may have connected while this screen waited for input
             if context.is_connected(): self.phase = 4
             elif context.simulator: self.error = "No client connected yet. Wait for it to connect, then run again."
             else: self.error = "Not connected. Press C to connect."
             return
         if choice in ('c', 'connect') and can_connect: self.phase = 6; return
-        if choice in ('/r', '/role'): self.execution_role = 'issuer' if self.execution_role == 'acquirer' else 'acquirer'
-        elif choice in ('/t', '/timeout'): self._configure_timeout(context)
+        if choice in ('/t', '/timeout'): self._configure_timeout(context)
         else: self.error = "Invalid choice."
 
     def _configure_timeout(self, context):
@@ -261,8 +262,6 @@ class ExecuteMenuState(State):
 
     @trace_calls
     def _phase_execute(self, context):
-        if context.simulator and self.execution_role == 'acquirer':
-            while context.simulator.get_received_message() is not None: pass  # stale replies must not pair with new requests
         self.run_statuses = []
         for run in range(self.repetitions):
             self.current_run = run; self.execution_page = 0
@@ -277,13 +276,17 @@ class ExecuteMenuState(State):
         Returns False when a step failed or the run was stopped."""
         test_messages = [next((tm for tm in context.test_message_manager.data if tm.name == name), None)
                          for name in self.active_sequence.steps]
-        mtis = [self._mti_for(context, tm) for tm in test_messages]
+        steps = self.active_sequence.steps
+        mtis = [steps[k] if steps[k] in WILDCARD_ROLES else self._mti_for(context, tm) for k, tm in enumerate(test_messages)]
         for kind, i, j in plan_steps(mtis):
             if self.is_cancelled: return False
             self.execution_page = i // ui.page_size(EXECUTION_STEPS_PER_PAGE)
             if kind == "orphan":
                 self.step_statuses[i] = "Skipped: response without request"
                 continue
+            if j is not None and WILDCARD_ROLES.get(steps[j], self.execution_role) != self.execution_role:
+                self.step_statuses[j] = f"Skipped: {WILDCARD_ROLES[steps[j]]} only"
+                j = None  # a wildcard of the other role: the request runs alone
             if test_messages[i] is None:
                 self.step_statuses[i] = "Failed: Test message not found"
                 self.error = f"Test message '{self.active_sequence.steps[i]}' not found."
@@ -307,12 +310,19 @@ class ExecuteMenuState(State):
         return not self.is_cancelled
 
     def _run_acquirer_exchange(self, context, i, j, test_messages) -> bool:
-        """Sends the request of step i and validates the reply against response step j (if any)."""
+        """Sends the request of step i. With response step j (a test message or Any response) it waits for the reply;
+        without one it goes on at once."""
         request_tm = test_messages[i]; layouts = self._layouts_for(context, request_tm, test_messages[j] if j is not None else None)
         request_msg = MessageGenerator.generate_request(context, request_tm)
+        request_bytes = self._format_for(context, request_tm).pack(request_msg)
         self.step_statuses[i] = "Sent"
         self._draw_execution_screen(context, 'running')
-        received_bytes = self._send_and_wait(context, i, self._format_for(context, request_tm).pack(request_msg))
+        if j is None:
+            context.send_message(request_bytes)
+            log_transaction(self.active_sequence.name, request_msg, None, "Sent", self.execution_role, "", layouts)
+            return True
+        self._discard_received(context)  # replies to earlier requests must not pair with this one
+        received_bytes = self._send_and_wait(context, i, request_bytes)
         if self.is_cancelled:
             self.step_statuses[i] = "Cancelled"; return False
         if received_bytes is None:
@@ -320,20 +330,21 @@ class ExecuteMenuState(State):
             self.error = "Timeout waiting for response." if context.is_connected() else "Connection lost."
             log_transaction(self.active_sequence.name, request_msg, None, "Timeout", self.execution_role, "", layouts)
             return False
-        response_msg = self._format_for(context, test_messages[j] if j is not None else request_tm).unpack(received_bytes)
-        self.step_statuses[i] = "Response Received"
-        if j is None:
-            log_transaction(self.active_sequence.name, request_msg, response_msg, "Received", self.execution_role, "", layouts)
-            return True
         self._current_step = j
-        expected = MessageGenerator.generate_response(context, test_messages[j], request_msg)
-        status, detail = validate_message(expected, response_msg, test_messages[j])
+        if test_messages[j] is None:  # Any response: accepted as it comes
+            response_msg = self._format_for(context, request_tm).unpack(received_bytes)
+            status, detail = "Pass", ""
+        else:
+            response_msg = self._format_for(context, test_messages[j]).unpack(received_bytes)
+            expected = MessageGenerator.generate_response(context, test_messages[j], request_msg)
+            status, detail = validate_message(expected, response_msg, test_messages[j])
         self.step_statuses[j] = f"Received - {status}"
         log_transaction(self.active_sequence.name, request_msg, response_msg, status, self.execution_role, detail, layouts)
         return True
 
     def _run_issuer_exchange(self, context, i, j, test_messages) -> bool:
-        """Waits for the request of step i, validates it and answers with response step j (or an echo if there is none)."""
+        """Waits for the request of step i and validates it. With response step j (a test message, Approve or Decline)
+        it answers; without one it sends nothing."""
         request_tm = test_messages[i]; layouts = self._layouts_for(context, request_tm, test_messages[j] if j is not None else None)
         self.step_statuses[i] = "Waiting"
         self._draw_execution_screen(context, 'running')
@@ -348,16 +359,25 @@ class ExecuteMenuState(State):
         stan_element = request_msg.elements.get(11)
         expected = MessageGenerator.generate_expected(context, request_tm, stan_element.value if stan_element else "000000")
         status, detail = validate_message(expected, request_msg, request_tm)
-        self.step_statuses[i] = f"Request Received - {status}"
+        self.step_statuses[i] = f"Received - {status}"
         if j is None:
-            response_msg = ISOMessage.create_echo_response(request_msg)
+            log_transaction(self.active_sequence.name, request_msg, None, status, self.execution_role, detail, layouts)
+            return True
+        self._current_step = j
+        if test_messages[j] is None:  # Approve or Decline: the request answered with itself
+            response_msg = ISOMessage.create_echo_response(request_msg, "00" if self.active_sequence.steps[j] == APPROVE else "05")
+            response_format = self._format_for(context, request_tm)
         else:
-            self._current_step = j
             response_msg = MessageGenerator.generate_response(context, test_messages[j], request_msg)
-        context.send_message(self._format_for(context, test_messages[j] if j is not None else request_tm).pack(response_msg))
-        if j is not None: self.step_statuses[j] = "Sent"
+            response_format = self._format_for(context, test_messages[j])
+        context.send_message(response_format.pack(response_msg))
+        self.step_statuses[j] = "Sent"
         log_transaction(self.active_sequence.name, request_msg, response_msg, status, self.execution_role, detail, layouts)
         return True
+
+    def _discard_received(self, context):
+        if context.simulator:
+            while context.simulator.get_received_message() is not None: pass
 
     def _format_for(self, context, test_message):
         """The wire format of the test message's template (PySim's ASCII ISO when the template is missing)."""
@@ -474,7 +494,8 @@ class ExecuteMenuState(State):
         start_index = self.execution_page * ui.page_size(EXECUTION_STEPS_PER_PAGE)
         steps_on_page = steps[start_index : start_index + ui.page_size(EXECUTION_STEPS_PER_PAGE)]
         for i, step in enumerate(steps_on_page, start=start_index):
-            status = self.step_statuses.get(i); main_line = f"  #{i+1}. {step}"
+            arrow = step_arrow(self.execution_role, step_mti(step, context.test_message_manager.data, context.message_template_manager.data))
+            status = self.step_statuses.get(i); main_line = f"  #{i+1}. {arrow} {step}"
             if status: main_line += f" ({status})"
             body.append(main_line)
             

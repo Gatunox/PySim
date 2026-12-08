@@ -6,7 +6,8 @@ from core.types import TestCaseValueType
 from lib.iso_message import ISOMessage
 from lib.iso_elements import ISOElementFactory
 from lib.message_generator import MessageGenerator
-from lib.sequence_runner import is_response_mti, plan_steps, validate_message
+from lib.sequence_runner import (is_response_mti, plan_steps, validate_message, step_arrow, step_mti,
+                                 ANY_RESPONSE, APPROVE, DECLINE)
 
 
 def msg(mti, **elements):
@@ -34,6 +35,46 @@ class TestPlanSteps(unittest.TestCase):
     def test_unknown_mti_is_run_alone(self):
         self.assertEqual(plan_steps([None, "0210", "0200"]),
                          [("single", 0, None), ("orphan", 1, None), ("single", 2, None)])
+
+
+class TestWildcardsAndDirection(unittest.TestCase):
+    def test_wildcard_stands_for_the_response(self):
+        self.assertEqual(plan_steps(["0200", ANY_RESPONSE, "0200", APPROVE, ANY_RESPONSE]),
+                         [("pair", 0, 1), ("pair", 2, 3), ("orphan", 4, None)])
+
+    def test_consecutive_requests_run_alone(self):
+        self.assertEqual(plan_steps(["0200", "0200", "0200"]),
+                         [("single", 0, None), ("single", 1, None), ("single", 2, None)])
+
+    def test_arrow_follows_role_and_mti(self):
+        self.assertEqual([step_arrow("acquirer", m) for m in ("0200", "0210", ANY_RESPONSE)], ["→", "←", "←"])
+        self.assertEqual([step_arrow("issuer", m) for m in ("0200", "0210", APPROVE, DECLINE)], ["←", "→", "→", "→"])
+        self.assertEqual(step_arrow("acquirer", None), " ")
+
+    def test_step_mti(self):
+        tms = [TestMessage(name="buy", template_name="t")]
+        templates = [MessageTemplate(name="t", mti="0200", message_format="ISO", required_elements=[])]
+        self.assertEqual(step_mti("buy", tms, templates), "0200")
+        self.assertEqual(step_mti(APPROVE, tms, templates), APPROVE)
+        self.assertIsNone(step_mti("missing", tms, templates))
+
+
+class TestEchoResponse(unittest.TestCase):
+    def test_approve(self):
+        response = ISOMessage.create_echo_response(msg("0200", de7="0101000000", de11="000123", de38="ABCDEF"))
+        self.assertEqual(response.mti, "0210")
+        self.assertEqual(response.elements[39].value, "00")
+        self.assertEqual(len(response.elements[38].value), 6)
+        self.assertNotEqual(response.elements[38].value, "ABCDEF")
+        self.assertNotEqual(response.elements[7].value, "0101000000")
+        self.assertEqual(response.elements[11].value, "000123")
+
+    def test_decline_has_no_authorization_code(self):
+        response = ISOMessage.create_echo_response(msg("0420", de11="000123", de38="ABCDEF"), "05")
+        self.assertEqual(response.mti, "0430")
+        self.assertEqual(response.elements[39].value, "05")
+        self.assertNotIn(38, response.elements)
+        self.assertNotIn(7, response.elements)
 
 
 RESPONSE_TM = TestMessage(name="resp", template_name="resp", element_values={

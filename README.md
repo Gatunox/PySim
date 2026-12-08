@@ -34,10 +34,10 @@ python3 pysim.py
 
 1. In the main menu, choose `3` (Connections), then `1` (Connect), then the `Localhost` connection. The top line should say you are connected. Press `B` to go back.
 2. Choose `1` (Execute Tests) and open the group `develop`, then a subgroup such as `initial_test`, then a sequence.
-3. The screen lists the sequence's steps. Leave the role as `Acquirer`, then type `R` to run it, or `R 5` to run it 5 times.
+3. The screen lists the sequence's role and steps (the sample sequences are `Acquirer`). Type `R` to run it, or `R 5` to run it 5 times.
 4. Each step shows Pass, Warning or Fail. The full exchange, request and response side by side, is written under `logs/`.
 
-To try the other direction, start the host in client mode (`2`) and in PySim connect to `Local Server`, then set the role to `Issuer` before running the sequence.
+To try the other direction, start the host in client mode (`2`) and in PySim connect to `Local Server`, then run a sequence whose role is `Issuer` (`/role` in Configure -> Test Sequences -> Modify switches it).
 
 ## How it works
 
@@ -154,13 +154,26 @@ For a **response** test message, the values are what you expect to receive. When
 **7. Test Sequences** are kept in groups and subgroups, and the full name is `group.subgroup.name`. Create or pick a group, then a subgroup, then `/new` for a sequence:
 
 1. **Name:** the last part of the name, for example `purchase_approved`.
-2. **Steps:** `/add` picks a test message, `/delete` removes a step by its number, `D` finishes.
+2. **Steps:** `/add` picks a test message, `/delete` removes a step by its number, `/role` switches the role, `D` finishes.
 
-PySim pairs the steps by their MTI:
+The **role** belongs to the sequence, because it decides who sends first:
 
-- a request (`0100`, `0200`, `0400`, ...) followed by a response (`0110`, `0210`, `0410`, ...) is one exchange: send the request, then wait for and check the response;
-- a request with no response after it is only sent;
-- the same test message can appear several times, for example a 0200 sent 10 times in a row.
+- **Acquirer** sends the requests and receives the responses.
+- **Issuer** receives the requests and sends the responses.
+
+PySim pairs the steps by their MTI, and each step shows `→` when PySim sends it and `←` when it receives it:
+
+- a request (`0100`, `0200`, `0400`, ...) followed by a response (`0110`, `0210`, `0410`, ...) is one exchange. The acquirer sends the request, then waits for the response and checks it. The issuer waits for the request, checks it, and answers with the response, filling `COPY` values from the request it received;
+- a request with no response after it runs alone, with no wait: the acquirer sends it and goes on at once, so three `0200` in a row go out one right after the other. The issuer checks it and sends no answer;
+- the same test message can appear several times.
+
+**Wildcards** go right after a request step and stand for its response:
+
+| Wildcard | Role | What it does |
+|---|---|---|
+| `/any` (Any response) | Acquirer | Waits for the response and accepts it without checking its fields |
+| `/approve` (Approve) | Issuer | Answers with the request itself: the response MTI, DE-39 `00`, a new DE-38 authorization code, and DE-7 set to now |
+| `/decline` (Decline) | Issuer | The same, with DE-39 `05` and no DE-38 |
 
 A response must carry its request's STAN (DE-11), so DE-11 is always compared.
 
@@ -180,12 +193,7 @@ Then **1. Connect** with it. Only one connection is open at a time, and the top 
 
 ### Running a sequence
 
-**1. Execute Tests**, then pick the group, subgroup and sequence, or `/tags` to find it by its tags, as in Test sequences. Before running:
-
-- **Role** (`/role` switches it):
-  - **Acquirer** sends each request and checks the response.
-  - **Issuer** waits for each request, checks it against the request step, and answers with the response step, filling `COPY` values from the request it received. If there is no response step, it echoes the request with DE-39 `00`.
-- **Timeout** (`/timeout`): how long to wait for each response: default (30 s), custom, or none.
+**1. Execute Tests**, then pick the group, subgroup and sequence, or `/tags` to find it by its tags, as in Test sequences. The screen shows the sequence's role, its tags and its steps. Before running you can set the **timeout** (`/timeout`): how long to wait for each response: default (30 s), custom, or none.
 
 Steps are numbered `#1`, `#2`… `R` runs it, and `R <n>` runs it `n` times (up to 10). If you are not connected yet, `C` opens Connect and comes back to the same sequence. Each step ends as:
 
@@ -234,7 +242,7 @@ The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows t
 
 | Option | What it does |
 |---|---|
-| 1. Execute Tests | Pick a sequence, see its steps, choose the role (acquirer or issuer) and timeout, then run it with `R`, or `R <n>` to repeat it up to 10 times |
+| 1. Execute Tests | Pick a sequence, see its steps, choose the timeout, then run it with `R`, or `R <n>` to repeat it up to 10 times |
 | 2. Configure Messages/Tests | Banks, prefixes (BINs), keys (ZPKs), cards, message templates, test messages and test sequences |
 | 3. Connections | Connect as a client to a host, or listen as a server; add your own hosts under Configure |
 | 4. Settings | Screen size (16–50 rows, 80–200 columns), STAN, timeout, log level |

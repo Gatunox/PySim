@@ -4,6 +4,7 @@ import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
 from core.models import TestSequence
+from lib.sequence_runner import step_label, step_mti, is_response_step, ANY_RESPONSE, APPROVE, DECLINE, WILDCARD_ROLES
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -27,7 +28,7 @@ class CreateSequenceMenuState(State):
         self.error = ""
         self.is_editing = False
         self.is_deleting = False
-        self.temp_data = {"name": "", "steps": []}
+        self.temp_data = {"name": "", "steps": [], "role": "acquirer"}
         self.list_page = 0
         self.name_prefix = ""  # "group.subgroup." of a sequence created from a subgroup
 
@@ -69,18 +70,21 @@ class CreateSequenceMenuState(State):
         self._reset_state()
         self.is_editing = context.editing_manager is not None
         if self.is_editing:
-            self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps)}
+            self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps),
+                              "role": context.active_work_in_progress.role}
             self.page = 1
         elif context.is_deleting:
             self.is_deleting = True
-            self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps)}
+            self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps),
+                              "role": context.active_work_in_progress.role}
             self.page = 2  # Start at confirmation for delete
         copy_source, self.copy_source = self.copy_source, ""
         if not (self.is_editing or self.is_deleting or copy_source) and context.active_work_in_progress:
             # a new sequence is created in the subgroup it was started from: the name typed is its last part
             self.name_prefix = context.active_work_in_progress.name if context.active_work_in_progress.name.endswith(".") else ""
         if copy_source and not (self.is_editing or self.is_deleting):  # a copy starts from the copied sequence's name and steps
-            self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps)}
+            self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps),
+                              "role": context.active_work_in_progress.role}
         if self.is_deleting: breadcrumb = "Delete Test Sequence"
         elif self.is_editing: breadcrumb = "Modify Test Sequence"
         elif copy_source: breadcrumb = "Copy Test Sequence"
@@ -107,6 +111,7 @@ class CreateSequenceMenuState(State):
                     context.active_work_in_progress = TestSequence(
                         name=self.temp_data["name"],
                         steps=self.temp_data["steps"],
+                        role=self.temp_data["role"],
                     )
                     context.save_active_sequence()
                     print("\nTest sequence saved successfully!")
@@ -172,16 +177,18 @@ class CreateSequenceMenuState(State):
     @trace_calls
     def _page_manage_steps(self, context):
         title = f"Step 2 of 2: Configure {len(self.temp_data['steps'])} Steps"
-        total_pages = max(1, math.ceil(len(self.temp_data['steps']) / ui.page_size(9)))
+        role = self.temp_data['role']
+        total_pages = max(1, math.ceil(len(self.temp_data['steps']) / ui.page_size(7)))
         self.list_page = min(self.list_page, total_pages - 1)
-        start = self.list_page * ui.page_size(9)
-        steps_on_page = self.temp_data['steps'][start : start + ui.page_size(9)]
-        body = [f"  Steps ({len(self.temp_data['steps'])}):"]
-        body.extend([f"    {start + i + 1}. {step}" for i, step in enumerate(steps_on_page)])
+        start = self.list_page * ui.page_size(7)
+        steps_on_page = self.temp_data['steps'][start : start + ui.page_size(7)]
+        body = [f"  Role: {role.capitalize()}", "", f"  Steps ({len(self.temp_data['steps'])}):"]
+        body.extend([f"    #{start + i + 1}. {self._label(context, step)}"[:ui.columns] for i, step in enumerate(steps_on_page)])
         nav_cmds = ["< >"] if total_pages > 1 else []
         commands = [" | ".join(nav_cmds), "Done", "Previous", "Back (Cancel)"]
         pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
-        action_hint = "Actions: /Add /Delete"
+        wildcards = "/Any (response)" if role == "acquirer" else "/Approve /Decline"
+        action_hint = f"Actions: /Add {wildcards} /Delete /Role"
         choice = self._render_screen(context, title, body, commands, "Configure Steps", "Enter command: ", body_top_right_text=pagination_text, action_hint=action_hint).lower()
         self.error = ""
         if choice in ["b", "back"]:
@@ -214,6 +221,14 @@ class CreateSequenceMenuState(State):
                 if selected_message:
                     self.temp_data['steps'].append(selected_message.name)
                     self.error = f"Added step: {selected_message.name}"
+            elif cmd in ['any', 'approve', 'decline']:
+                self._add_wildcard(context, {'any': ANY_RESPONSE, 'approve': APPROVE, 'decline': DECLINE}[cmd])
+            elif cmd in ['r', 'role']:
+                other = "issuer" if role == "acquirer" else "acquirer"
+                if any(WILDCARD_ROLES.get(step) == role for step in self.temp_data['steps']):
+                    self.error = f"Delete the {role} wildcard steps first: an {other} sequence cannot use them."
+                else:
+                    self.temp_data['role'] = other
             elif cmd in ['d', 'delete']:
                 choice = input("Enter step number to delete: ").strip()
                 try:
@@ -231,6 +246,23 @@ class CreateSequenceMenuState(State):
         self.error = "Invalid input."
         return None
 
+    def _label(self, context, step: str) -> str:
+        return step_label(step, self.temp_data['role'], context.test_message_manager.data, context.message_template_manager.data)
+
+    def _add_wildcard(self, context, wildcard: str):
+        """Adds a wildcard step, which stands for the response to the request step before it."""
+        role = self.temp_data['role']
+        if WILDCARD_ROLES[wildcard] != role:
+            self.error = f"'{wildcard[2:]}' is for {WILDCARD_ROLES[wildcard]} sequences."
+            return
+        steps = self.temp_data['steps']
+        last_mti = step_mti(steps[-1], context.test_message_manager.data, context.message_template_manager.data) if steps else None
+        if not last_mti or is_response_step(last_mti):
+            self.error = f"'{wildcard[2:]}' goes right after a request step."
+            return
+        steps.append(wildcard)
+        self.error = f"Added step: {wildcard}"
+
     @trace_calls
     def _page_confirm(self, context):
         title = "Final Confirmation, Do you want to delete this sequence?" if self.is_deleting else "Final Confirmation, please review"
@@ -239,14 +271,15 @@ class CreateSequenceMenuState(State):
         while True:
             body = [
                 f"    Name:           {self.temp_data['name']}",
+                f"    Role:           {self.temp_data['role'].capitalize()}",
                 "    Steps:",
             ]
-            total_pages = max(1, math.ceil(len(self.temp_data['steps']) / ui.page_size(9)))
+            total_pages = max(1, math.ceil(len(self.temp_data['steps']) / ui.page_size(8)))
             self.list_page = min(self.list_page, total_pages - 1)
-            start = self.list_page * ui.page_size(9)
-            steps_on_page = self.temp_data['steps'][start : start + ui.page_size(9)]
+            start = self.list_page * ui.page_size(8)
+            steps_on_page = self.temp_data['steps'][start : start + ui.page_size(8)]
             for i, step in enumerate(steps_on_page, start=start):
-                body.append(f"      {i+1}. {step}")
+                body.append(f"      #{i+1}. {self._label(context, step)}"[:ui.columns])
             nav_cmds = ["< >"] if total_pages > 1 else []
             commands_with_nav = nav_cmds + commands
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
