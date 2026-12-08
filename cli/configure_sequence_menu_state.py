@@ -6,7 +6,7 @@ from .ui import ui, paginate_blocks
 from core.models import TestSequence
 from lib.log import get_logger, trace_calls
 from lib.sequence_runner import step_label
-from lib.colors import paint, pad, paint_connection, paint_footer, paint_actions
+from lib.colors import paint, pad, paint_arrow, paint_connection, paint_footer, paint_actions
 from lib.tags import parse_tags, all_tags, sequence_tags, sequences_with_tags, fit_tag_lines, wrap_with_tags
 
 logger = get_logger(__name__)
@@ -503,7 +503,7 @@ class ConfigureSequenceMenuState(State):
             start = self.view_page * per_page
             steps_on_page = steps[start : start + per_page]
             body = list(header)
-            body.extend([f"    #{i+1}. {step_label(step, sequence.role, context.test_message_manager.data, context.message_template_manager.data)}"[:ui.columns]
+            body.extend([paint_arrow(f"    #{i+1}. {step_label(step, sequence.role, context.test_message_manager.data, context.message_template_manager.data)}"[:ui.columns])
                          for i, step in enumerate(steps_on_page, start=start)])
             nav_cmds = ["< >"] if total_pages > 1 else []
             commands = [" | ".join(nav_cmds), "[M]odify | [B]ack"]

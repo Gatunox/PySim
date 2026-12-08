@@ -3,7 +3,7 @@ import math
 import copy
 from .State import State, clear_screen_full as clear_screen
 from .ui import ui
-from lib.colors import paint_connection, paint_footer, paint_actions
+from lib.colors import paint_arrow, paint_connection, paint_footer, paint_actions
 from core.models import TestSequence
 from lib.sequence_runner import step_label, step_mti, is_response_step, ANY_RESPONSE, APPROVE, DECLINE, WILDCARD_ROLES
 from lib.log import get_logger, trace_calls
@@ -184,7 +184,7 @@ class CreateSequenceMenuState(State):
         start = self.list_page * ui.page_size(7)
         steps_on_page = self.temp_data['steps'][start : start + ui.page_size(7)]
         body = [f"  Role: {role.capitalize()}", "", f"  Steps ({len(self.temp_data['steps'])}):"]
-        body.extend([f"    #{start + i + 1}. {self._label(context, step)}"[:ui.columns] for i, step in enumerate(steps_on_page)])
+        body.extend([paint_arrow(f"    #{start + i + 1}. {self._label(context, step)}"[:ui.columns]) for i, step in enumerate(steps_on_page)])
         nav_cmds = ["< >"] if total_pages > 1 else []
         commands = [" | ".join(nav_cmds), "Done", "Previous", "Back (Cancel)"]
         pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
@@ -280,7 +280,7 @@ class CreateSequenceMenuState(State):
             start = self.list_page * ui.page_size(8)
             steps_on_page = self.temp_data['steps'][start : start + ui.page_size(8)]
             for i, step in enumerate(steps_on_page, start=start):
-                body.append(f"      #{i+1}. {self._label(context, step)}"[:ui.columns])
+                body.append(paint_arrow(f"      #{i+1}. {self._label(context, step)}"[:ui.columns]))
             nav_cmds = ["< >"] if total_pages > 1 else []
             commands_with_nav = nav_cmds + commands
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""

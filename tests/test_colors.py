@@ -2,7 +2,7 @@ import unittest
 from unittest import mock
 
 from lib import colors
-from lib.colors import ANSI, pad, paint_actions, paint_connection, paint_footer, paint_status, visible_len
+from lib.colors import ANSI, pad, paint_actions, paint_arrow, paint_connection, paint_footer, paint_status, visible_len
 from lib.tags import fit_tag_lines, wrap_with_tags
 
 TAGS = ["CASHBACK", "COMPRA", "CONTACTLESS", "CUOTAS SIN INTERES", "EMV", "INTERNACIONAL", "NO PRESENCIAL"]
@@ -48,6 +48,11 @@ class TestScreenColors(unittest.TestCase):
     def test_footer_keys(self, _):
         self.assertEqual(paint_footer("[R]un Sequence | [B]ack     Preparation"),
                          "[\x1b[36mR\x1b[0m]un Sequence | [\x1b[36mB\x1b[0m]ack     Preparation")
+
+    def test_arrows(self, _):
+        self.assertEqual(paint_arrow("  #1. → buy (0200)"), "  #1. \x1b[35m→\x1b[0m buy (0200)")
+        self.assertEqual(paint_arrow("  #2. ← * Any response"), "  #2. \x1b[96m←\x1b[0m * Any response")
+        self.assertEqual(paint_arrow("  #3.   missing (not found)"), "  #3.   missing (not found)")
 
     def test_actions_line_only(self, _):
         lines = paint_actions(["  1. /not an action", "Actions: /new /modify;  Run: R [times]"])
