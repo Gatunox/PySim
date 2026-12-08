@@ -29,6 +29,7 @@ class CreateSequenceMenuState(State):
         self.is_deleting = False
         self.temp_data = {"name": "", "steps": []}
         self.list_page = 0
+        self.name_prefix = ""  # "group.subgroup." of a sequence created from a subgroup
 
     @trace_calls
     def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
@@ -75,6 +76,9 @@ class CreateSequenceMenuState(State):
             self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps)}
             self.page = 2  # Start at confirmation for delete
         copy_source, self.copy_source = self.copy_source, ""
+        if not (self.is_editing or self.is_deleting or copy_source) and context.active_work_in_progress:
+            # a new sequence is created in the subgroup it was started from: the name typed is its last part
+            self.name_prefix = context.active_work_in_progress.name if context.active_work_in_progress.name.endswith(".") else ""
         if copy_source and not (self.is_editing or self.is_deleting):  # a copy starts from the copied sequence's name and steps
             self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps)}
         if self.is_deleting: breadcrumb = "Delete Test Sequence"
@@ -125,7 +129,10 @@ class CreateSequenceMenuState(State):
     def _page_enter_name(self, context):
         title = "Step 1 of 2: Enter New Name"
         existing_names = [seq.name for seq in context.test_sequence_manager.data]
-        body = [f"  Name: {self.temp_data['name']}"]
+        if self.name_prefix:
+            body = [f"  Group: {self.name_prefix[:-1]}", f"  Name:  {self.temp_data['name'][len(self.name_prefix):]}"]
+        else:
+            body = [f"  Name: {self.temp_data['name']}"]
         commands = ["[N]ext", "[P]revious", "[B]ack (Cancel)"]
         page_info = "Enter New Name"
         prompt = "Enter name or command: "
@@ -151,6 +158,11 @@ class CreateSequenceMenuState(State):
         if len(choice) > 50:
             self.error = "Name too long (max 50 chars)."
             return None
+        if self.name_prefix:
+            if "." in choice:
+                self.error = "The name cannot contain dots; the group and subgroup are added."
+                return None
+            choice = self.name_prefix + choice
         if choice in existing_names and (not self.is_editing or choice != context.active_work_in_progress.name):
             self.error = "Name already exists."
             return None
