@@ -44,7 +44,6 @@ from cli.select_card_menu_state import SelectCardMenuState
 from cli.select_connection_menu_state import SelectConnectionMenuState
 from cli.select_key_menu_state import SelectKeyMenuState
 from cli.select_prefix_menu_state import SelectPrefixMenuState
-from cli.select_sequence_menu_state import SelectSequenceMenuState
 from cli.settings_menu_state import SettingsMenuState
 
 logger = logging.getLogger(__name__)
@@ -105,7 +104,6 @@ class Context:
             'SelectConnectionMenuState': SelectConnectionMenuState,
             'SelectKeyMenuState': SelectKeyMenuState,
             'SelectPrefixMenuState': SelectPrefixMenuState,
-            'SelectSequenceMenuState': SelectSequenceMenuState,
             'SettingsMenuState': SettingsMenuState,
         }
 
