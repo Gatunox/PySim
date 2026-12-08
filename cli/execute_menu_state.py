@@ -28,6 +28,7 @@ logger = get_logger(__name__)
 
 EXECUTION_STEPS_PER_PAGE = 8  # at the minimum screen height; more rows show more steps
 MAX_REPETITIONS = 10
+DEFAULT_TIMEOUT = 30  # seconds to wait for each response
 MAX_ITEM_LINES = 3  # a sequence with its tags takes at most this many lines in a list; the rest are +N tags
 
 class ExecuteMenuState(State):
@@ -190,9 +191,9 @@ class ExecuteMenuState(State):
 
     @trace_calls
     def _phase_configure_run(self, context):
-        body = ["  Configuration Options:", "", f"    1. Role: {self.execution_role.capitalize()}", f"    2. Timeout: {self.timeout_option.capitalize()}{f' ({self.custom_timeout}s)' if self.timeout_option == 'custom' else ''}", ""]
+        body = ["  Configuration Options:", "", f"    Role:    {self.execution_role.capitalize()}", f"    Timeout: {self.timeout_option.capitalize()}{f' ({self.custom_timeout}s)' if self.timeout_option == 'custom' else f' ({DEFAULT_TIMEOUT}s)' if self.timeout_option == 'default' else ''}", ""]
         tags = sorted(sequence_tags(self.active_sequence, context.test_message_manager.data))
-        body[-1:-1] = fit_tag_lines("    Tags: ", tags, ui.columns, MAX_ITEM_LINES)
+        body[-1:-1] = fit_tag_lines("    Tags:    ", tags, ui.columns, MAX_ITEM_LINES)
         steps = self.active_sequence.steps; per_page = max(1, ui.rows - 2 - len(body) - 1)  # the lines left under the options and the steps heading
         pages = math.ceil(len(steps) / per_page) or 1; self.step_list_page = min(self.step_list_page, pages - 1)
         page_text = f"Page {self.step_list_page + 1}/{pages}" if pages > 1 else ""
@@ -200,10 +201,10 @@ class ExecuteMenuState(State):
         start = self.step_list_page * per_page
         for i, name in enumerate(steps[start:start + per_page], start=start):
             tm = next((t for t in context.test_message_manager.data if t.name == name), None)
-            body.append(f"    {i+1}. {name} ({self._mti_for(context, tm) or 'not found'})"[:ui.columns])
+            body.append(f"    #{i+1}. {name} ({self._mti_for(context, tm) or 'not found'})"[:ui.columns])
         nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
-        cmds = ["[R]un Sequence", nav, "[B]ack"]; page_info = "Configure"; prompt = "Enter number or command: "
-        hint = f"Run: R [times], up to {MAX_REPETITIONS}; R alone runs once (e.g. R 3)."
+        cmds = ["[R]un Sequence", nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
+        hint = f"Actions: /role /timeout;  Run: R [times], up to {MAX_REPETITIONS} (R alone runs once)"
         choice = self._render_screen(context, None, body, cmds, page_info, prompt, action_hint=hint).lower()
         if choice == 'b': self.phase = 5 if self.search_tags else 2; self.step_list_page = 0; return
         if choice in ('p', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
@@ -217,13 +218,13 @@ class ExecuteMenuState(State):
             elif context.simulator: self.error = "No client connected yet. Wait for it to connect, then run again."
             else: self.error = "Not connected. Connect first from the Connections menu."
             return
-        if choice == '1': self.execution_role = 'issuer' if self.execution_role == 'acquirer' else 'acquirer'
-        elif choice == '2': self._configure_timeout(context)
+        if choice in ('/r', '/role'): self.execution_role = 'issuer' if self.execution_role == 'acquirer' else 'acquirer'
+        elif choice in ('/t', '/timeout'): self._configure_timeout(context)
         else: self.error = "Invalid choice."
 
     def _configure_timeout(self, context):
-        title = None; body = ["  Timeout Options:", "", "    1. Default (30s)", "    2. Custom", "    3. None"]
-        cmds = ["[B]ack"]; page_info = "Configure Timeout"; prompt = "Enter number: "
+        title = None; body = ["  Timeout Options:", "", f"    1. Default ({DEFAULT_TIMEOUT}s)", "    2. Custom", "    3. None"]
+        cmds = ["[B]ack"]; page_info = "Timeout Setup"; prompt = "Enter number: "
         choice = self._render_screen(context, title, body, cmds, page_info, prompt).lower()
         if choice == 'b': return
         if choice == '1': self.timeout_option = 'default'
@@ -385,7 +386,7 @@ class ExecuteMenuState(State):
         return False
 
     def _wait_for_request(self, context, step_index: int) -> bytes | None:
-        self.wait_timeout = 30 if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
+        self.wait_timeout = DEFAULT_TIMEOUT if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
         self.wait_start_time = time.time(); self.active_wait_index = step_index; last_redraw_time = 0
         try:
             while not self.is_cancelled:
@@ -405,7 +406,7 @@ class ExecuteMenuState(State):
     def _send_and_wait(self, context, step_index: int, message_bytes: bytes) -> bytes | None:
         context.send_message(message_bytes)
         
-        self.wait_timeout = 30 if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
+        self.wait_timeout = DEFAULT_TIMEOUT if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
         self.wait_start_time = time.time(); self.active_wait_index = step_index; last_redraw_time = 0
         
         try:
@@ -451,7 +452,7 @@ class ExecuteMenuState(State):
         start_index = self.execution_page * ui.page_size(EXECUTION_STEPS_PER_PAGE)
         steps_on_page = steps[start_index : start_index + ui.page_size(EXECUTION_STEPS_PER_PAGE)]
         for i, step in enumerate(steps_on_page, start=start_index):
-            status = self.step_statuses.get(i); main_line = f"  {i+1}. {step}"
+            status = self.step_statuses.get(i); main_line = f"  #{i+1}. {step}"
             if status: main_line += f" ({status})"
             body.append(main_line)
             

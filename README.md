@@ -182,12 +182,12 @@ Then **1. Connect** with it. Only one connection is open at a time, and the top 
 
 **1. Execute Tests**, then pick the group, subgroup and sequence, or `/tags` to find it by its tags, as in Test sequences. Before running:
 
-- **1. Role:**
+- **Role** (`/role` switches it):
   - **Acquirer** sends each request and checks the response.
   - **Issuer** waits for each request, checks it against the request step, and answers with the response step, filling `COPY` values from the request it received. If there is no response step, it echoes the request with DE-39 `00`.
-- **2. Timeout:** how long to wait for each response: default (30 s), custom, or none.
+- **Timeout** (`/timeout`): how long to wait for each response: default (30 s), custom, or none.
 
-`R` runs it, and `R <n>` runs it `n` times (up to 10). Each step ends as:
+Steps are numbered `#1`, `#2`… `R` runs it, and `R <n>` runs it `n` times (up to 10). Each step ends as:
 
 - **Pass:** everything matches.
 - **Warning:** DEs are missing or extra, but none differs.
