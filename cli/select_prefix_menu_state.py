@@ -107,10 +107,8 @@ class SelectPrefixMenuState(State):
         
         if choice.lower() == 'delete':
             context.prefix_manager.delete_item(prefix.fiid, 'fiid')
-            print(f"\nPrefix for FIID '{prefix.fiid}' deleted successfully.")
-            input("Press Enter to continue...")
+            context.notice = f"Prefix for FIID '{prefix.fiid}' deleted."
             return True
         else:
-            print("\nDeletion cancelled.")
-            input("Press Enter to continue...")
+            context.notice = "Deletion cancelled."
             return False

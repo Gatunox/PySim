@@ -140,9 +140,8 @@ class CreateCardState(State):
             card_to_save = Card.from_dict(self.temp_data.copy())
             context.active_work_in_progress = card_to_save
             context.save_active_card()
-            print("\nCard saved successfully!")
-        except (ValueError, TypeError) as e: print(f"\nError creating card: {e}")
-        input("Press Enter to continue...")
+            context.notice = "Card saved."
+        except (ValueError, TypeError) as e: context.notice = f"Card not saved: {e}"
 
     @trace_calls
     def _page_field_entry(self, context):
@@ -305,7 +304,7 @@ class CreateCardState(State):
             self.error = ""
             if choice.lower() in ['y', 'yes']: return 'save_and_back'
             if choice.lower() in ['n', 'no']:
-                print("\nCard creation discarded."); input("Press Enter to continue..."); return 'back'
+                context.notice = "Card creation discarded."; return 'back'
             if total_pages > 1:
                 if choice.lower() in ['p', 'prev'] and self.confirm_page_index > 0: self.confirm_page_index -= 1; continue
                 if choice.lower() in ['n', 'next'] and self.confirm_page_index < total_pages - 1: self.confirm_page_index += 1; continue

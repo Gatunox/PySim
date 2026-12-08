@@ -58,11 +58,9 @@ class CreateBankMenuState(State):
                     try:
                         context.active_work_in_progress = Bank(**self.temp_data)
                         context.save_active_bank()
-                        print("\nBank saved successfully!")
-                        input("Press Enter to continue...")
+                        context.notice = "Bank saved."
                     except (ValueError, TypeError) as e:
-                        print(f"\nError: {e}")
-                        input("Press Enter to continue...")
+                        context.notice = f"Bank not saved: {e}"
                     request_to_exit = True
             
             return context.back_to_previous_state()

@@ -187,7 +187,6 @@ class ConfigureTestMessageMenuState(State):
         self._reset_state()
         selecting, self.select_mode = self.select_mode, False
         while True:
-            self.error = ""
             test_messages = sorted((t for t in context.test_message_manager.data if set(self.tag_filter) <= set(t.tags)), key=lambda t: t.name)
             heading = "Select Test Message" if selecting else "Manage Test Messages"
             title = paint_from(f"{heading} - Tags: {', '.join(self.tag_filter)}"[:ui.columns], len(f"{heading} - Tags: "), "blue") if self.tag_filter else heading
@@ -211,6 +210,7 @@ class ConfigureTestMessageMenuState(State):
             if selecting:  # only picking: no actions that leave this list
                 action_hint, prompt = "Actions: /tags", "Enter the number of the message to add, an action, or command: "
             choice = self._render_screen(context, title, body_content, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint=action_hint).lower()
+            self.error = ""
             if choice == 'b':
                 return context.back_to_previous_state()
             if choice == '<':

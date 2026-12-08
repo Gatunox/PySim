@@ -59,10 +59,9 @@ class ConfigureTemplateMessageMenuState(State):
         context.pop_breadcrumbs_menu()
         if confirm_choice.lower() == 'y':
             context.message_template_manager.delete(template_to_delete.name)
-            print("\nTemplate deleted.")
-            input("Press Enter to continue...")
+            context.notice = "Template deleted."
         else:
-            print("\nDeletion cancelled.")
+            context.notice = "Deletion cancelled."
 
     def _format_elements_for_display(self, elements: list, prefix: str) -> list:
         """Helper to format a list of elements for display, wrapping lines."""
@@ -116,7 +115,6 @@ class ConfigureTemplateMessageMenuState(State):
         self._reset_state()
 
         while True:
-            self.error = ""
             templates = context.message_template_manager.data
             
             title = "Manage Message Templates"
@@ -141,6 +139,7 @@ class ConfigureTemplateMessageMenuState(State):
             prompt = "Enter a number to view, an action, or command: "
             
             choice = self._render_screen(context, title, body_content, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint=action_hint).lower()
+            self.error = ""
 
             if choice == 'b':
                 return context.back_to_previous_state()

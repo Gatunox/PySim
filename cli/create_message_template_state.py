@@ -71,12 +71,10 @@ class CreateMessageTemplateState(State):
                 elif exit_signal == 'save_and_back':
                     context.active_work_in_progress = MessageTemplate.from_dict(self.temp_data)
                     context.save_active_template()
-                    print("\nTemplate saved successfully!")
-                    input("Press Enter to continue...")
+                    context.notice = "Template saved."
                     request_to_exit = True
                 elif exit_signal == 'discard_and_back':
-                    print("\nChanges discarded.")
-                    input("Press Enter to continue...")
+                    context.notice = "Changes discarded."
                     request_to_exit = True
             return context.back_to_previous_state()
         finally:

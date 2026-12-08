@@ -45,7 +45,6 @@ class SelectBankMenuState(State):
         total_pages = math.ceil(len(banks) / ui.page_size(10)) or 1
         
         while True:
-            self.error = ""
             start_index = self.page * ui.page_size(10)
             banks_on_page = banks[start_index : start_index + ui.page_size(10)]
             
@@ -59,6 +58,7 @@ class SelectBankMenuState(State):
             pagination_text = f"Page {self.page + 1}/{total_pages}" if total_pages > 1 else ""
 
             choice_str = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text)
+            self.error = ""
             choice = choice_str.lower()
             
             if choice == 'b': return context.back_to_previous_state()
@@ -103,10 +103,8 @@ class SelectBankMenuState(State):
         
         if choice.lower() == 'delete':
             context.bank_manager.delete_item(bank.name, 'name')
-            print(f"\nBank '{bank.name}' deleted successfully.")
-            input("Press Enter to continue...")
+            context.notice = f"Bank '{bank.name}' deleted."
             return True
         else:
-            print("\nDeletion cancelled.")
-            input("Press Enter to continue...")
+            context.notice = "Deletion cancelled."
             return False

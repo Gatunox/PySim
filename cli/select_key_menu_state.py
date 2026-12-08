@@ -184,8 +184,7 @@ class SelectKeyMenuState(State):
                 context.key_manager.data.remove(self.selected_keys_object)
             context.key_manager.save()
             
-            print(f"\nKey deleted successfully.")
-            input("Press Enter to continue...")
+            context.notice = "Key deleted."
 
             if self.action == 'modify':
                 return 'deleted_for_modify'

@@ -46,7 +46,6 @@ class SelectCardMenuState(State):
         total_pages = math.ceil(len(cards) / ui.page_size(10)) or 1
         
         while True:
-            self.error = ""
             start_index = self.page * ui.page_size(10)
             cards_on_page = cards[start_index : start_index + ui.page_size(10)]
             
@@ -60,6 +59,7 @@ class SelectCardMenuState(State):
             pagination_text = f"Page {self.page + 1}/{total_pages}" if total_pages > 1 else ""
 
             choice_str = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text)
+            self.error = ""
             choice = choice_str.lower()
             
             if choice == 'b': return context.back_to_previous_state()
@@ -120,10 +120,8 @@ class SelectCardMenuState(State):
         
         if choice.lower() == 'delete':
             context.card_manager.delete_item(card.name, 'name')
-            print(f"\nCard '{card.name}' deleted successfully.")
-            input("Press Enter to continue...")
+            context.notice = f"Card '{card.name}' deleted."
             return True
         else:
-            print("\nDeletion cancelled.")
-            input("Press Enter to continue...")
+            context.notice = "Deletion cancelled."
             return False

@@ -56,6 +56,7 @@ class Context:
         self.path: list[str] = []
         self.current_state: State | None = None
         self.error_message: str = ""
+        self.notice: str = ""  # a notice for the next screen drawn: something done ('Bank saved.') or an error
         self.simulator: IsoSimulator | None = None
         self.event_queue = queue.Queue()
         self.is_connected_flag: bool = False

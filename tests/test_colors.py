@@ -69,9 +69,21 @@ class TestScreenColors(unittest.TestCase):
     def test_messages_errors_red_notices_green(self, _):
         self.assertEqual(paint_message("Invalid choice.", 80), "\x1b[31mError: Invalid choice.\x1b[0m")
         self.assertEqual(paint_message("Error: DE-9 does not exist.", 80), "\x1b[31mError: DE-9 does not exist.\x1b[0m")  # one prefix
-        for notice in ["DE-7 added.", "Added step: buy", "Max rows set to 20", "STAN updated.", "Deletion cancelled."]:
+        for notice in ["DE-7 added.", "Added step: buy", "Max rows set to 20", "STAN updated.", "Deletion cancelled.", "Bank saved.", "Changes discarded."]:
             self.assertEqual(paint_message(notice, 80), f"\x1b[32m{notice}\x1b[0m")
         self.assertEqual(visible_len(paint_message("x" * 100, 80)), 80)
+
+    def test_notice_shows_once_on_the_next_screen(self, _):
+        import io, types
+        from contextlib import redirect_stdout
+        from cli.State import draw_screen
+        context = types.SimpleNamespace(notice="Bank saved.", get_connection_status=lambda: "Disconnected",
+                                        get_breadcrumbs_menu=lambda: "Main")
+        for expected in (True, False):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                draw_screen(context, ["body"])
+            self.assertEqual("\x1b[32mBank saved.\x1b[0m" in out.getvalue(), expected)
 
     def test_title(self, _):
         self.assertEqual(paint_title("Main Menu:"), "\x1b[1;36mMain Menu:\x1b[0m")

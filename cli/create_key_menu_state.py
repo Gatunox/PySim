@@ -71,8 +71,7 @@ class CreateKeyMenuState(State):
                 keys_object.zpks.append(zpk_to_add)
                 
                 context.key_manager.save()
-                print("\nNew ZPK added successfully!")
-                input("Press Enter to continue...")
+                context.notice = "ZPK added."
                 request_to_exit = True
                 next_state = context.back_to_previous_state()
                 
@@ -85,8 +84,7 @@ class CreateKeyMenuState(State):
         if not available_fiids:
             title = "Add ZPK"
             body = ["  No Banks have been configured yet.", "  Please create a Bank from the Settings menu first."]
-            self._render_screen(context, title, body, ["[B]ack"], "Error", "")
-            input("Press Enter to continue...")
+            context.notice = "No banks configured yet; create a bank first."
             return 'back'
 
         total_pages = math.ceil(len(available_fiids) / ui.page_size(10)) or 1

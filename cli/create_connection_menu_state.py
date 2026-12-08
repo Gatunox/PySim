@@ -51,10 +51,10 @@ class CreateConnectionMenuState(State): # Renamed class
                 else: exit_signal = 'back'
                 if exit_signal == 'back': request_to_exit = True; next_state = context.back_to_previous_state()
                 elif exit_signal == 'save_and_back':
-                    context.save_active_connection(); print("\nConnection saved successfully!"); input("Press Enter to continue...")
+                    context.save_active_connection(); context.notice = "Connection saved."
                     request_to_exit = True; context.pop_breadcrumbs_menu(); next_state = context.back_to_previous_state()
                 elif exit_signal == 'discard_and_back':
-                    print("\nOperation discarded."); input("Press Enter to continue...")
+                    context.notice = "Changes discarded."
                     request_to_exit = True; next_state = context.back_to_previous_state()
             return next_state
         finally: context.discard_active_work()

@@ -86,17 +86,14 @@ class CreateSequenceMenuState(State):
                         role=self.temp_data["role"],
                     )
                     context.save_active_sequence()
-                    print("\nTest sequence saved successfully!")
-                    input("Press Enter to continue...")
+                    context.notice = "Test sequence saved."
                     request_to_exit = True
                 elif exit_signal == "delete_and_back":
                     context.delete_active_sequence()
-                    print("\nTest sequence deleted successfully!")
-                    input("Press Enter to continue...")
+                    context.notice = "Test sequence deleted."
                     request_to_exit = True
                 elif exit_signal == "discard_and_back":
-                    print("\nChanges discarded.")
-                    input("Press Enter to continue...")
+                    context.notice = "Changes discarded."
                     request_to_exit = True
             return context.back_to_previous_state()
         finally:

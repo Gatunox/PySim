@@ -23,7 +23,6 @@ class BINSettingsMenuState(State):
         context.add_previous_state(self)
         
         while True:
-            self.error = ""
             
             title = "BIN Prefix Management"
             body_content = [
@@ -36,6 +35,7 @@ class BINSettingsMenuState(State):
             prompt = "Enter your choice: "
 
             choice = self._render_screen(context, title, body_content, commands, page_info, prompt)
+            self.error = ""
 
             if choice == "1":
                 return context.get_state('CreatePrefixMenuState')

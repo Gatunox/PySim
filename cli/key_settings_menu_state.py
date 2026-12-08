@@ -28,7 +28,6 @@ class KeySettingsMenuState(State):
         context.add_previous_state(self)
         
         while True:
-            self.error = ""
             
             title = "Key Management"
             body_content = [
@@ -41,6 +40,7 @@ class KeySettingsMenuState(State):
             prompt = "Enter your choice: "
 
             choice = self._render_screen(context, title, body_content, commands, page_info, prompt)
+            self.error = ""
 
             if choice == "1":
                 return context.get_state('CreateKeyMenuState')

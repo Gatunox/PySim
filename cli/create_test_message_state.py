@@ -128,17 +128,14 @@ class CreateTestMessageState(State):
                         tags=self.temp_data["tags"],
                     )
                     context.save_active_test_message()
-                    print("\nTest message saved successfully!")
-                    input("Press Enter to continue...")
+                    context.notice = "Test message saved."
                     request_to_exit = True
                 elif exit_signal == "delete_and_back":
                     context.delete_active_test_message()
-                    print("\nTest message deleted successfully!")
-                    input("Press Enter to continue...")
+                    context.notice = "Test message deleted."
                     request_to_exit = True
                 elif exit_signal == "discard_and_back":
-                    print("\nChanges discarded.")
-                    input("Press Enter to continue...")
+                    context.notice = "Changes discarded."
                     request_to_exit = True
             return context.back_to_previous_state()
         finally:

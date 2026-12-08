@@ -45,7 +45,7 @@ def paint_connection(status: str) -> str:
     return paint(status, "red")
 
 
-NOTICES = re.compile(r"(set to |updated\.|unchanged\.|added\.|deleted\.|^Added step|^Deleted step|cancelled\.|^App Version|^Report bugs)")
+NOTICES = re.compile(r"(set to |updated\.|unchanged\.|added\.|deleted\.|^Added step|^Deleted step|cancelled\.|saved\.|discarded\.|^App Version|^Report bugs)")
 
 
 def paint_message(message: str, width: int) -> str:
