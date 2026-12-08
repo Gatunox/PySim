@@ -20,6 +20,21 @@ def is_response_mti(mti: str) -> bool:
     return len(mti) == 4 and mti[2] in "1357"
 
 
+def is_reply(request: ISOMessage, received: ISOMessage) -> bool:
+    """Whether a received message answers the request: a response MTI with the request's STAN (DE-11)."""
+    stan = request.elements.get(11)
+    received_stan = received.elements.get(11)
+    return is_response_mti(received.mti) and (stan is None or (received_stan is not None and received_stan.value == stan.value))
+
+
+def is_awaited_request(step_mti: str | None, received: ISOMessage) -> bool:
+    """Whether a received message is the request an issuer step waits for: not a response, and not network
+    management (08xx, such as an echo test) unless the step itself is one."""
+    if is_response_mti(received.mti):
+        return False
+    return not received.mti.startswith("08") or (step_mti or "").startswith("08")
+
+
 def is_response_step(mti: str | None) -> bool:
     """A response test message or a wildcard (which stands for a response)."""
     return bool(mti) and (mti in WILDCARD_ROLES or is_response_mti(mti))

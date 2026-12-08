@@ -202,6 +202,8 @@ Steps are numbered `#1`, `#2`… `R` runs it, and `R <n>` runs it `n` times (up 
 - **Fail:** a different MTI or value.
 - **Failed: Timeout:** no answer before the timeout.
 
+While a step waits, only its own message is taken. As acquirer, that is a response that carries the request's STAN (DE-11). As issuer, it is a request, not a network management one (08xx) unless the step is one. Any other message, such as an echo test from the host or a late reply, is set aside: the wait line counts it, and `pysim.log` names it.
+
 When the run ends, `V <step>` (for example `V 2`) shows the message of that step: its MTI and DEs, with subfields broken out. On a validated step, a DE whose value differs is red, with the expected value under it, and a missing or extra DE is yellow. With `R <n>`, a run number picks the run first.
 
 To run several sequences in a row, enter `/all` in a list: on the sub-groups of a group it runs every sequence of the group, on the sequences of a sub-group every sequence of the sub-group, and on the sequences found by `/tags` every one found. The preparation screen lists them with their roles; set the timeout and press `R`. Each sequence runs once with its own role, in name order. `S` stops the batch, and the sequences after it are left *Not run*. When the batch ends, a summary shows each sequence's result: Pass, Warning, Fail, or the step that failed (`Failed: Timeout`). Enter a sequence's number to open its results, where `V <step>` also works.

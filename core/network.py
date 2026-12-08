@@ -20,7 +20,7 @@ class IsoSimulator(threading.Thread):
         self.connection = connection
         self.event_queue = event_queue
         self.send_queue = collections.deque()
-        self.recv_queue = collections.deque(maxlen=10) # Buffer for received messages
+        self.recv_queue = collections.deque()  # whole messages received, oldest first; none is dropped
         self.sock = None
         self.client_sock = None  # Will hold the connection from an accepted client in server mode
         self.running = False
@@ -99,7 +99,8 @@ class IsoSimulator(threading.Thread):
                     logger.info(f"SERVER MODE: Accepted connection from {self.peer_name}")
                     
                     self._message_loop(self.client_sock)
-                    
+
+                    self.client_sock.close()
                     self.client_sock = None
                     self.peer_name = ""
                     logger.info("SERVER MODE: Client disconnected. Awaiting new connection...")
@@ -109,30 +110,41 @@ class IsoSimulator(threading.Thread):
                     logger.error(f"SERVER MODE: Error accepting connection: {e}")
                     time.sleep(1)
 
+    def take_messages(self, buffer: bytearray) -> list[bytes]:
+        """Removes from `buffer` the messages it holds whole (length header and body) and returns them;
+        a message still arriving stays in the buffer."""
+        messages = []
+        while len(buffer) >= self.header_size:
+            msg_len = struct.unpack(self.struct_format, buffer[:self.header_size])[0]
+            if len(buffer) < self.header_size + msg_len:
+                break
+            messages.append(bytes(buffer[self.header_size:self.header_size + msg_len]))
+            del buffer[:self.header_size + msg_len]
+        return messages
+
     def _message_loop(self, active_socket: socket.socket):
-        """Handles the active send/receive loop for a connected socket."""
+        """Handles the active send/receive loop for a connected socket. Bytes are gathered until a message is whole,
+        however the network splits it. In server mode a lost client is a disconnection: the server keeps listening."""
+        lost_event = 'disconnected' if self.connection.connection_type == 'server' else 'connection_error'
+        buffer = bytearray()
         while self.running:
             try:
                 write_sockets = [active_socket] if self.send_queue else []
                 readable, writable, exceptional = select.select([active_socket], write_sockets, [active_socket], 1.0)
 
                 if readable:
-                    len_header = active_socket.recv(self.header_size)
-                    if not len_header:
+                    try:
+                        chunk = active_socket.recv(65536)
+                    except (BlockingIOError, InterruptedError):
+                        chunk = None  # nothing to read after all
+                    if chunk == b'':
+                        if buffer: logger.warning(f"Connection closed with {len(buffer)} bytes of an unfinished message.")
                         logger.warning(f"Connection closed by peer: {self.peer_name}")
                         self.event_queue.put(('disconnected', 'Connection closed by peer'))
                         break
-                    
-                    msg_len = struct.unpack(self.struct_format, len_header)[0]
-                    
-                    data = b''
-                    while len(data) < msg_len:
-                        chunk = active_socket.recv(msg_len - len(data))
-                        if not chunk: raise ConnectionError("Connection lost while reading message body.")
-                        data += chunk
-                    
-                    # Store data in the internal buffer instead of sending an event
-                    self.recv_queue.append(data)
+                    if chunk:
+                        buffer.extend(chunk)
+                        self.recv_queue.extend(self.take_messages(buffer))
 
                 if writable:
                     message_to_send = self.send_queue.popleft()
@@ -142,12 +154,12 @@ class IsoSimulator(threading.Thread):
 
                 if exceptional:
                     logger.error(f"Exceptional condition on socket with {self.peer_name}.")
-                    self.event_queue.put(('connection_error', 'Socket error'))
+                    self.event_queue.put((lost_event, 'Socket error'))
                     break
 
             except Exception as e:
                 logger.error(f"Error in message loop with {self.peer_name}: {e}", exc_info=False)
-                self.event_queue.put(('connection_error', str(e)))
+                self.event_queue.put((lost_event, str(e)))
                 break
 
     @trace_calls

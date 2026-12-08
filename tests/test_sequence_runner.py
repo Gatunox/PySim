@@ -145,3 +145,23 @@ class TestSequenceResult(unittest.TestCase):
         self.assertEqual(sequence_result(["Sent", "Received - Fail", "Failed: Timeout", "Pending"]), "Failed: Timeout")
         self.assertEqual(sequence_result(["Sent", "Cancelled", "Pending"]), "Cancelled")
         self.assertEqual(sequence_result(["Sent", "Sent", "Skipped: issuer only"]), "Pass")
+
+
+class TestMatching(unittest.TestCase):
+    def test_a_reply_is_a_response_with_the_request_stan(self):
+        from lib.sequence_runner import is_reply
+        request = msg("0200", de11="000123")
+        self.assertTrue(is_reply(request, msg("0210", de11="000123")))
+        self.assertTrue(is_reply(request, msg("0110", de11="000123")))  # taken, then validated as Fail
+        self.assertFalse(is_reply(request, msg("0210", de11="000999")))
+        self.assertFalse(is_reply(request, msg("0800", de11="000123")))  # an echo test is not the reply
+        self.assertFalse(is_reply(request, msg("0210")))
+        self.assertTrue(is_reply(msg("0200"), msg("0210", de11="000001")))
+
+    def test_an_issuer_waits_for_requests_only(self):
+        from lib.sequence_runner import is_awaited_request
+        self.assertTrue(is_awaited_request("0200", msg("0200", de11="000001")))
+        self.assertTrue(is_awaited_request("0200", msg("0100", de11="000001")))  # taken, then validated as Fail
+        self.assertFalse(is_awaited_request("0200", msg("0210", de11="000001")))
+        self.assertFalse(is_awaited_request("0200", msg("0800", de11="000001")))
+        self.assertTrue(is_awaited_request("0800", msg("0800", de11="000001")))

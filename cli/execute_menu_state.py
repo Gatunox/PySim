@@ -17,7 +17,7 @@ from lib.message_generator import MessageGenerator
 from lib.transaction_logger import log_transaction
 from lib.iso_message import ISOMessage
 from lib.formats import get_format
-from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, sequence_result, APPROVE, WILDCARD_ROLES
+from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, sequence_result, is_reply, is_awaited_request, APPROVE, WILDCARD_ROLES
 from lib import subfields
 from lib.step_view import message_lines
 from lib.colors import paint, paint_status, pad, paint_arrow, paint_span, paint_title
@@ -52,7 +52,7 @@ class ExecuteMenuState(State):
         self.timeout_option = 'default'; self.custom_timeout = ui.default_timeout; self.step_statuses = {}
         self.is_cancelled = False; self.step_list_page = 0
         self.execution_page = 0; self.active_wait_index = None; self.wait_start_time = None; self.wait_timeout = None
-        self.execution_role = 'acquirer'
+        self.execution_role = 'acquirer'; self.ignored = 0  # messages set aside while waiting for the current step
         self.config_mode = None
         self._current_step = 0
         self.repetitions = 1; self.current_run = 0; self.run_statuses = []
@@ -330,11 +330,11 @@ class ExecuteMenuState(State):
         if choice == '1': self.timeout_option = 'default'
         elif choice == '3': self.timeout_option = 'none'
         elif choice == '2':
-            self.timeout_option = 'custom'
             custom_choice = self._render_screen(context, None, ["  Enter custom timeout (seconds):"], ["[B]ack"], "Custom Timeout", "Enter value: ")
             if custom_choice.lower() == 'b': return
-            try: self.custom_timeout = int(custom_choice)
-            except ValueError: self.error = "Invalid number."
+            if not custom_choice.isdigit() or int(custom_choice) < 1:
+                self.error = "Timeout must be a whole number of seconds, 1 or more."; return
+            self.timeout_option = 'custom'; self.custom_timeout = int(custom_choice)
         else: self.error = "Invalid choice."
 
     @trace_calls
@@ -403,12 +403,13 @@ class ExecuteMenuState(State):
             log_transaction(self.active_sequence.name, request_msg, None, "Sent", self.execution_role, "", layouts)
             return True
         self._discard_received(context)  # replies to earlier requests must not pair with this one
-        received_bytes = self._send_and_wait(context, i, request_bytes)
+        response_format = self._format_for(context, test_messages[j] if test_messages[j] is not None else request_tm)
+        received_bytes = self._send_and_wait(context, i, request_bytes, lambda m: self._accepts(response_format, m, lambda msg: is_reply(request_msg, msg)))
         if self.is_cancelled:
             self.step_statuses[i] = "Cancelled"; return False
         if received_bytes is None:
             self.step_statuses[i] = "Failed: Timeout" if context.is_connected() else "Failed: Disconnected"
-            self.error = "Timeout waiting for response." if context.is_connected() else "Connection lost."
+            self.error = f"Timeout waiting for response{self._ignored_note()}." if context.is_connected() else "Connection lost."
             log_transaction(self.active_sequence.name, request_msg, None, "Timeout", self.execution_role, "", layouts)
             return False
         self._current_step = j
@@ -431,12 +432,13 @@ class ExecuteMenuState(State):
         request_tm = test_messages[i]; layouts = self._layouts_for(context, request_tm, test_messages[j] if j is not None else None)
         self.step_statuses[i] = "Waiting"
         self._draw_execution_screen(context, 'running')
-        request_bytes = self._wait_for_request(context, i)
+        request_format = self._format_for(context, request_tm); request_mti = self._mti_for(context, request_tm)
+        request_bytes = self._wait_for_request(context, i, lambda m: self._accepts(request_format, m, lambda msg: is_awaited_request(request_mti, msg)))
         if self.is_cancelled:
             self.step_statuses[i] = "Cancelled"; return False
         if request_bytes is None:
             self.step_statuses[i] = "Failed: Timeout" if context.is_connected() else "Failed: Disconnected"
-            self.error = "Timeout waiting for request." if context.is_connected() else "Connection lost."
+            self.error = f"Timeout waiting for request{self._ignored_note()}." if context.is_connected() else "Connection lost."
             return False
         request_msg = self._format_for(context, request_tm).unpack(request_bytes)
         stan_element = request_msg.elements.get(11)
@@ -457,6 +459,22 @@ class ExecuteMenuState(State):
         self.step_statuses[j] = "Sent"; self.step_messages[j] = (response_msg, None, None, layouts)
         log_transaction(self.active_sequence.name, request_msg, response_msg, status, self.execution_role, detail, layouts)
         return True
+
+    def _accepts(self, message_format, data: bytes, test) -> bool:
+        """Whether a received message is the one the step waits for; others are logged and set aside.
+        One that cannot be read is taken, so the step shows why."""
+        try:
+            message = message_format.unpack(data)
+        except Exception:
+            return True
+        if test(message): return True
+        stan = message.elements.get(11)
+        logger.warning(f"Ignored a {message.mti} (DE-11 {stan.value if stan else 'none'}) while waiting for step {self.active_wait_index + 1}.")
+        self.ignored += 1
+        return False
+
+    def _ignored_note(self) -> str:
+        return f" ({self.ignored} other message{'s' if self.ignored > 1 else ''} ignored; see pysim.log)" if self.ignored else ""
 
     def _discard_received(self, context):
         if context.simulator:
@@ -539,9 +557,9 @@ class ExecuteMenuState(State):
                 return input_char == 's'
         return False
 
-    def _wait_for_request(self, context, step_index: int) -> bytes | None:
+    def _wait_for_request(self, context, step_index: int, accept) -> bytes | None:
         self.wait_timeout = ui.default_timeout if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
-        self.wait_start_time = time.time(); self.active_wait_index = step_index; last_redraw_time = 0
+        self.wait_start_time = time.time(); self.active_wait_index = step_index; self.ignored = 0; last_redraw_time = 0
         try:
             while not self.is_cancelled:
                 if self._poll_for_stop_command(): self.is_cancelled = True; break
@@ -550,18 +568,19 @@ class ExecuteMenuState(State):
                 time.sleep(0.1); context.process_network_events()
                 if not context.is_connected(): break
                 if context.simulator:
-                    if received_data := context.simulator.get_received_message(): return received_data
+                    while (received_data := context.simulator.get_received_message()) is not None:
+                        if accept(received_data): return received_data
                 if self.wait_timeout is not None and time.time() - self.wait_start_time >= self.wait_timeout: break
         finally:
             self.active_wait_index = None; self.wait_start_time = None
         return None
 
     @trace_calls
-    def _send_and_wait(self, context, step_index: int, message_bytes: bytes) -> bytes | None:
+    def _send_and_wait(self, context, step_index: int, message_bytes: bytes, accept) -> bytes | None:
         context.send_message(message_bytes)
         
         self.wait_timeout = ui.default_timeout if self.timeout_option == 'default' else self.custom_timeout if self.timeout_option == 'custom' else None
-        self.wait_start_time = time.time(); self.active_wait_index = step_index; last_redraw_time = 0
+        self.wait_start_time = time.time(); self.active_wait_index = step_index; self.ignored = 0; last_redraw_time = 0
         
         try:
             while not self.is_cancelled:
@@ -571,7 +590,8 @@ class ExecuteMenuState(State):
                 time.sleep(0.1); context.process_network_events()
                 if not context.is_connected(): break
                 if context.simulator:
-                    if received_data := context.simulator.get_received_message(): return received_data
+                    while (received_data := context.simulator.get_received_message()) is not None:
+                        if accept(received_data): return received_data
                 if self.wait_timeout is not None and time.time() - self.wait_start_time >= self.wait_timeout: break
         finally:
             self.active_wait_index = None; self.wait_start_time = None
@@ -621,6 +641,7 @@ class ExecuteMenuState(State):
                 if self.wait_timeout is not None and self.wait_start_time is not None:
                     if (remaining := self.wait_timeout - (time.time() - self.wait_start_time)) >= 0:
                         remaining_time_str = f" {math.ceil(remaining)}s"
-                body.append(f"   └─({paint(wait_text + remaining_time_str, 'cyan')})")
+                ignored_text = f", {self.ignored} other message{'s' if self.ignored > 1 else ''} ignored" if self.ignored else ""
+                body.append(f"   └─({paint(wait_text + remaining_time_str + ignored_text, 'cyan')})")
                 
         return self._render_screen(context, None, body, commands, "Execution", prompt, action_hint=final_action_hint, block_for_input=block_for_input)

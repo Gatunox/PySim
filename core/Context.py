@@ -220,6 +220,7 @@ class Context:
                     else:
                         self.disconnect()
                 elif event == 'connection_error':
+                    if self.simulator: self.simulator.stop()  # its thread ends and frees the socket
                     self.is_connected_flag = False
                     self.error_message = payload
                     self.simulator = None
