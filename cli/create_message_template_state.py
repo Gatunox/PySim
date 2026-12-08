@@ -70,8 +70,6 @@ class CreateMessageTemplateState(State):
         breadcrumb = "Modify Template" if self.is_editing else "Create Template"
         if self.is_editing:
             breadcrumb += f" > {self.temp_data['message_format']} - {self.temp_data['mti']} - {self.temp_data['name']}"
-            room = ui.columns - len(context.get_breadcrumbs_menu() + " > ")
-            if len(breadcrumb) > room: breadcrumb = breadcrumb[:room - 3] + "..."
         context.add_breadcrumbs_menu(breadcrumb); context.add_previous_state(self)
         request_to_exit = False
         try:
