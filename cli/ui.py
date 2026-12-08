@@ -1,6 +1,8 @@
 """Screen size shared by every screen, and the default response timeout; set from Settings and kept in data/config.json."""
 import json
 
+from lib.jsonfile import write_json
+
 CONFIG_FILE = "data/config.json"
 MIN_ROWS, MAX_ROWS = 16, 50
 PATH_LINES = 2  # every screen keeps two lines for the path; a shorter one leaves the second blank
@@ -45,8 +47,7 @@ class ScreenSize:
         except (FileNotFoundError, json.JSONDecodeError):
             config = {}
         config["max_rows"], config["max_columns"], config["default_timeout"] = self.max_rows, self.columns, self.default_timeout
-        with open(CONFIG_FILE, "w") as f:
-            json.dump(config, f)
+        write_json(CONFIG_FILE, config)
 
 
 ui = ScreenSize()

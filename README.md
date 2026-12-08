@@ -57,7 +57,7 @@ When a sequence runs as the acquirer, PySim builds each request, sends it, and c
 
 ## Configuration guide
 
-Everything is saved as JSON in `data/` as soon as you confirm it.
+Everything is saved as JSON in `data/` as soon as you confirm it. A file that cannot be read is renamed to `<name>.corrupt` (the main menu says so) instead of being written over, and a save cut halfway never leaves a broken file.
 
 ### Moving around the screens
 
@@ -208,9 +208,9 @@ The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows t
 
 **4. Settings** sets:
 - the screen size (rows and columns);
-- the next STAN;
+- the next STAN (it starts over at 000001 each day);
 - the default timeout, the one Execute uses unless a run sets another (kept in `data/config.json`);
-- the log level (`trace`, `debug`, `info`, `warning`, `error`, `critical`).
+- the log level (`trace`, `debug`, `info`, `warning`, `error`, `critical`; `info` until you set one).
 
 It also shows where to report bugs and the app version (the checkout's last commit).
 
@@ -271,7 +271,7 @@ It only speaks the `ISO` format. To test the `VISA`, `MDS` or `BNET` formats, co
 | `lib/` | Message building, validation, subfields, EMV, DES, logging |
 | `lib/*_definitions.py` | Field definitions and subfield layouts: ISO, plus the VISA, MDS and BNET overrides |
 | `lib/formats/` | Wire formats (`ISO`, `MDS`, `BNET`, `VISA`) |
-| `data/` | Configuration and test data as JSON (the keys and cards are test values) |
+| `data/` | Configuration and test data as JSON (the keys and cards are test values); `stan.json` and `config.json` are local to each install and created when missing |
 | `tests/` | Unit tests |
 | `logs/` | Transaction logs, one folder per sequence |
 

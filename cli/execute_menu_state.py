@@ -483,7 +483,7 @@ class ExecuteMenuState(State):
             commands = ["[S]top"]
         else:
             title = "Execution Finished:" if execution_status == 'finished' else "Execution Stopped:"
-            prompt = "Enter command : "; commands = ["[B]ack"]
+            prompt = "Enter command: "; commands = ["[B]ack"]
             if len(self.run_statuses) > 1: commands.append(f"Run [1-{len(self.run_statuses)}]")
             if not self.error and total_pages > 1 and not final_action_hint: final_action_hint = "Actions: use < or > for page navigation"
             

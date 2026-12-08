@@ -18,3 +18,10 @@ logs/
 
 # macOS
 .DS_Store
+
+# Local state: the STAN counter and the Settings of each install
+data/stan.json
+data/config.json
+
+# Data files that could not be read, kept apart
+data/*.corrupt*

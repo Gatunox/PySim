@@ -1,6 +1,7 @@
 import json
 import logging
 from pathlib import Path
+from lib.jsonfile import write_json, set_aside
 from typing import List, Type, TypeVar
 from .models import Bank, ConnectionValue, Prefix, Keys, Card, MessageTemplate, TestSequence, TestMessage
 
@@ -17,6 +18,7 @@ class BaseManager:
         self.file_path = file_path
         self.model_class = model_class
         self.data: List[T] = []
+        self.set_aside_to = None  # where an unreadable file was moved, for the user to see
 
     def load(self):
         logger.debug(f"Loading data from {self.file_path}")
@@ -25,16 +27,19 @@ class BaseManager:
                 json_data = json.load(file)
                 # Use the from_dict method on the specific model class
                 self.data = [self.model_class.from_dict(item) for item in json_data]
-        except (FileNotFoundError, json.JSONDecodeError) as e:
-            logger.warning(f"Could not load {self.file_path}: {e}. Starting fresh.")
+        except FileNotFoundError:
+            logger.warning(f"{self.file_path} not found. Starting fresh.")
+            self.data = []
+        except json.JSONDecodeError as e:
+            # Kept apart, so the next save does not write the empty list over the user's data.
+            self.set_aside_to = set_aside(self.file_path)
+            logger.error(f"Could not read {self.file_path}: {e}. Kept as {self.set_aside_to}; starting fresh.")
             self.data = []
 
     def save(self):
         logger.debug(f"Saving data to {self.file_path}")
         try:
-            json_data = json.dumps([item.to_dict() for item in self.data], indent=4)
-            with open(self.file_path, "w") as json_file:
-                json_file.write(json_data)
+            write_json(self.file_path, [item.to_dict() for item in self.data], indent=4)
         except Exception as e:
             logger.error(f"Failed to save {self.file_path}: {e}")
 

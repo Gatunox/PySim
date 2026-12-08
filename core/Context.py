@@ -17,6 +17,7 @@ from .models import (
     ConnectionValue, MessageTemplate, TestSequence, Card, Bank, Prefix, TestMessage
 )
 from .network import IsoSimulator
+from lib.jsonfile import write_json
 from cli.State import State
 
 from cli.bank_settings_menu_state import BankSettingsMenuState
@@ -132,8 +133,18 @@ class Context:
             'last_stan_date': self.last_stan_date.isoformat()
         }
         os.makedirs(os.path.dirname(self.stan_file_path), exist_ok=True)
-        with open(self.stan_file_path, 'w') as f:
-            json.dump(data, f, indent=4)
+        write_json(self.stan_file_path, data, indent=4)
+
+    def peek_next_stan(self) -> str:
+        """The STAN the next message will carry (without using it)."""
+        counter = 0 if date.today() > self.last_stan_date else self.stan_counter
+        return f"{(counter + 1) % 1000000:06d}"
+
+    def set_next_stan(self, stan: int):
+        """Makes `stan` the STAN of the next message (for today: the counter starts over each day)."""
+        self.stan_counter = (stan - 1) % 1000000
+        self.last_stan_date = date.today()
+        self._save_stan()
 
     def get_next_stan(self) -> str:
         today = date.today()
@@ -290,6 +301,10 @@ class Context:
         self.test_sequence_manager.load()
         self.card_manager.load()
         self.test_message_manager.load()
+        managers = [self.bank_manager, self.connection_manager, self.key_manager, self.prefix_manager, self.message_template_manager,
+                    self.test_sequence_manager, self.card_manager, self.test_message_manager]
+        self.startup_notices = [f"{Path(m.file_path).name} could not be read; kept as {Path(m.set_aside_to).name}"
+                                for m in managers if m.set_aside_to]
 
     def is_connected(self) -> bool: return self.is_connected_flag
     def clear_error(self): self.error_message = ""

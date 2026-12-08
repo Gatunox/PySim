@@ -21,9 +21,9 @@ with open(log_file, 'w'):
 try:
     with open("data/config.json", "r") as f:
         config = json.load(f)
-    saved_level = config.get("log_level", TRACE_LEVEL_NUM)
+    saved_level = config.get("log_level", logging.INFO)
 except (FileNotFoundError, json.JSONDecodeError, KeyError):
-    saved_level = TRACE_LEVEL_NUM
+    saved_level = logging.INFO
 
 # --- Configure logging with saved or default level ---
 logging.basicConfig(

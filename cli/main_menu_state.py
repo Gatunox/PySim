@@ -41,6 +41,8 @@ class MainMenuState(State):
         context.add_breadcrumbs_menu("PySim")
         context.previous_state.clear()
         context.add_previous_state(self)
+        if getattr(context, "startup_notices", None):
+            self.error = context.startup_notices.pop(0)  # a data file that could not be read, once
 
         body_content = [paint_title("Main Menu:"), "", "  1. Execute Tests", "  2. Configure Messages/Tests", "  3. Connections", "  4. Settings"]
         commands = ["[E]xit"]; page_info = "Main Menu"; prompt = "Enter your choice: "

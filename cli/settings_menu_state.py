@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import subprocess
+from lib.jsonfile import write_json
 
 logger = get_logger(__name__)
 
@@ -52,7 +53,7 @@ class SettingsMenuState(State):
             "",
             "  1. Configure Max Rows",
             "  2. Configure Max Columns",
-            "  3. View/Edit STAN",
+            "  3. View/Edit Next STAN",
             "  4. Set Default Timeout",
             "  5. Set Log Level",
             "  6. Report Bug/Enhancement",
@@ -116,20 +117,14 @@ class SettingsMenuState(State):
         return value
 
     def _view_edit_stan(self, context):
-        try:
-            with open("data/stan.json", "r") as f:
-                stan_data = json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError):
-            self.error = "Error accessing STAN file."; return
-        current_stan = stan_data.get("stan", "Not Set")
-        new_stan = self._ask("Enter new STAN: ", f"Current STAN: {current_stan}. Leave blank to keep it.")
-        if new_stan:
-            stan_data["stan"] = new_stan
-            with open("data/stan.json", "w") as f:
-                json.dump(stan_data, f)
-            self.error = "STAN updated."
-        else:
+        choice = self._ask("Enter next STAN: ", f"Next STAN: {context.peek_next_stan()}. Leave blank to keep it.")
+        if not choice:
             self.error = "STAN unchanged."
+        elif not choice.isdigit() or len(choice) > 6:
+            self.error = "STAN must be up to 6 digits."
+        else:
+            context.set_next_stan(int(choice))
+            self.error = f"Next STAN set to {context.peek_next_stan()}"
 
     def _set_default_timeout(self, context):
         value = self._read_number("default timeout in seconds", ui.default_timeout, 1)
@@ -157,8 +152,7 @@ class SettingsMenuState(State):
                 except (FileNotFoundError, json.JSONDecodeError):
                     config = {}
                 config["log_level"] = levels[new_level]
-                with open("data/config.json", "w") as f:
-                    json.dump(config, f)
+                write_json("data/config.json", config)
                 self.error = f"Log level set to {new_level.upper()}"
             except IOError:
                 self.error = f"Log level set to {new_level.upper()}, but failed to save to config."
