@@ -9,7 +9,7 @@ import re
 import sys
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "title": "1;36", "arrow": "1;32"}
+CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "title": "1;36", "arrow": "1;32", "step": "1;97"}
 STATUS_COLORS = {"Pass": "green", "Warning": "yellow", "Fail": "red"}
 
 

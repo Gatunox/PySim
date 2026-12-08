@@ -225,7 +225,7 @@ class ExecuteMenuState(State):
             label = step_label(name, self.execution_role, context.test_message_manager.data, context.message_template_manager.data)
             line = f"    #{i+1}. {label}"[:ui.columns]
             name_at = len(f"    #{i+1}. ") + 2  # after the arrow
-            body.append(paint_arrow(paint_span(line, name_at, name_at + len(name), "magenta")))
+            body.append(paint_arrow(paint_span(line, name_at, name_at + len(name), "step")))
         nav = "[P]rev Page  [N]ext Page" if pages > 1 else None
         can_connect = not context.is_connected() and not context.simulator
         cmds = ["[R]un Sequence", "[C]onnect" if can_connect else None, nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
@@ -498,7 +498,7 @@ class ExecuteMenuState(State):
         steps_on_page = steps[start_index : start_index + ui.page_size(EXECUTION_STEPS_PER_PAGE)]
         for i, step in enumerate(steps_on_page, start=start_index):
             arrow = step_arrow(self.execution_role, step_mti(step, context.test_message_manager.data, context.message_template_manager.data))
-            status = self.step_statuses.get(i); main_line = f"  #{i+1}. {arrow} {paint(step, 'magenta')}"
+            status = self.step_statuses.get(i); main_line = f"  #{i+1}. {arrow} {paint(step, 'step')}"
             main_line = paint_arrow(main_line)
             if status: main_line += f" ({paint_status(status)})"
             body.append(main_line)
