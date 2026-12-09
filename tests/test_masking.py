@@ -29,8 +29,9 @@ class TestMaskers(Masked):
         self.assertEqual(log.mask_pan("1234567890"), "**********")
 
     def test_tracks_keep_the_masked_pan_and_the_separator(self):
-        self.assertEqual(log.mask_track(TRACK2), "456612******0001=" + "*" * 20)
-        self.assertEqual(log.mask_track(TRACK1), "B456612******0001^" + "*" * (len(TRACK1) - 18))
+        self.assertEqual(log.mask_track(TRACK2), "456612******0001=2912101" + "*" * 13)
+        self.assertEqual(log.mask_track(TRACK1), "B456612******0001^********^2912101" + "*" * 15)
+        self.assertEqual(log.mask_track("4566123478940001D2912"), "456612******0001D2912")
 
     def test_loggable_masks_only_card_data(self):
         self.assertEqual(log.loggable(52, PIN_BLOCK), "*" * 16)

@@ -69,12 +69,18 @@ def mask_pan(pan: str) -> str:
 
 
 def mask_track(track: str) -> str:
-    """A track 1 or 2 with its PAN masked; everything after the separator (expiry, name, service code...) as '*'."""
+    """A track 1 or 2 with its PAN masked and its expiry and service code shown; the name and discretionary data as '*'."""
     match = re.match(r"(\D*)(\d+)(.*)", track, re.S)
     if not match:
         return "*" * len(track)
     lead, pan, rest = match.groups()
-    return lead + mask_pan(pan) + (rest[:1] + "*" * (len(rest) - 1) if rest else "")
+    if rest.startswith("^"):  # track 1: ^NAME^YYMM + service code + discretionary data
+        name_end = rest.find("^", 1)
+        name_end = name_end if name_end > 0 else len(rest) - 1
+        shown = rest[name_end:name_end + 8]
+        return lead + mask_pan(pan) + "^" + "*" * (name_end - 1) + shown + "*" * (len(rest) - name_end - len(shown))
+    shown = rest[:8]  # track 2: the separator, YYMM and the service code
+    return lead + mask_pan(pan) + shown + "*" * (len(rest) - len(shown))
 
 
 MASKERS = {2: mask_pan, 35: mask_track, 45: mask_track, 52: lambda value: "*" * len(value)}
