@@ -2,6 +2,8 @@
 
 An ISO 8583 simulator for the terminal. PySim builds, sends, receives and validates card payment messages, as the acquirer (it sends requests) or as the issuer (it answers them), from templates and test sequences you define. Sequences run from its screens, or from a script or CI job with `pysim.py run`, which returns an exit code. It needs nothing but the Python standard library.
 
+<br>
+
 ## Screenshots
 
 A purchase and its reversal, run against the [host simulator](#the-host-simulator).
@@ -22,6 +24,8 @@ A purchase and its reversal, run against the [host simulator](#the-host-simulato
 
 ![The elements of a test message and where each value comes from](docs/images/test-message.png)
 
+<br>
+
 ## Quick start
 
 You need Python 3.10 or later. There is nothing to install.
@@ -33,6 +37,8 @@ python3 pysim.py
 ```
 
 The repository comes with sample templates, test messages, cards and sequences, so you can run a test right away against the host simulator below.
+
+<br>
 
 ## Your first test, step by step
 
@@ -59,6 +65,8 @@ python3 pysim.py
 
 To try the other direction, start the host in client mode (`2`) and in PySim connect to `Local Server`, then run a sequence whose role is `Issuer` (`/role` in Configure -> Test Sequences -> Modify switches it).
 
+<br>
+
 ## How it works
 
 ```
@@ -74,6 +82,8 @@ Everything is set up in three layers, from **2. Configure Messages/Tests**:
 3. **Sequence:** which test messages run, and in what order. A request step is followed by the response it expects.
 
 When a sequence runs as the acquirer, PySim builds each request, sends it, and compares the response it gets with the one the sequence expects. As the issuer, it waits for requests and answers them.
+
+<br>
 
 ## Configuration guide
 
@@ -257,6 +267,8 @@ Give a sequence's name, a group or a `group.subgroup` to run all its sequences, 
 
 It also shows where to report bugs and the app version (the checkout's last commit).
 
+<br>
+
 ## Features
 
 - **Message templates.** Each template has a wire format, an MTI and the data elements (DEs) it carries.
@@ -287,6 +299,8 @@ It also shows where to report bugs and the app version (the checkout's last comm
 - **Definitions per network.** `lib/iso_definitions.py` defines every DE, its allowed contents, validations, code tables and subfield layouts. `lib/visa_definitions.py`, `lib/mds_definitions.py` and `lib/bnet_definitions.py` declare only what differs for that network; everything else comes from ISO.
 - **Logs.** Every exchange is logged side by side, request and response, with subfields broken out.
 
+<br>
+
 ## The main menu
 
 | Option | What it does |
@@ -298,6 +312,8 @@ It also shows where to report bugs and the app version (the checkout's last comm
 
 Sequences are named `group.subgroup.name`, and Execute browses them by group and subgroup.
 
+<br>
+
 ## The host simulator
 
 `iso_host_simulator.py` listens or connects on `localhost:2234`:
@@ -306,6 +322,8 @@ Sequences are named `group.subgroup.name`, and Execute browses them by group and
 - **Client mode (`2`):** it sends its own 0100 and 0200 requests. Use it with PySim as the issuer.
 
 It reads and writes messages with PySim's own `ISO` definitions (`lib/iso_definitions.py`), so both always agree on every field. It only speaks the `ISO` format. To test the `VISA`, `MDS` or `BNET` formats, connect PySim to a host that speaks them.
+
+<br>
 
 ## Project layout
 
@@ -324,11 +342,15 @@ It reads and writes messages with PySim's own `ISO` definitions (`lib/iso_defini
 
 These files are always in PySim's own folder, whatever folder you start it from.
 
+<br>
+
 ## Tests
 
 ```bash
 python3 -m unittest discover -s tests -t .
 ```
+
+<br>
 
 ## License
 
