@@ -2,6 +2,26 @@
 
 An ISO 8583 simulator for the terminal. PySim builds, sends, receives and validates card payment messages, as the acquirer (it sends requests) or as the issuer (it answers them), from templates and test sequences you define. Sequences run from its screens, or from a script or CI job with `pysim.py run`, which returns an exit code. It needs nothing but the Python standard library.
 
+## Screenshots
+
+A purchase and its reversal, run against the [host simulator](#the-host-simulator).
+
+**The main menu.**
+
+![The main menu](docs/images/main-menu.png)
+
+**A sequence that ran**, each response checked against the test message.
+
+![A finished sequence in Execute, each step Sent or Pass](docs/images/execute.png)
+
+**`V 1`** shows the message that step 1 sent, element by element.
+
+![The request of step 1, element by element](docs/images/view-step.png)
+
+**A test message**: where each element takes its value from (fixed, from the card, or calculated when it is sent).
+
+![The elements of a test message and where each value comes from](docs/images/test-message.png)
+
 ## Quick start
 
 You need Python 3.10 or later. There is nothing to install.
