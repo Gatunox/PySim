@@ -61,10 +61,19 @@ class TestScreenColors(unittest.TestCase):
         self.assertEqual(paint_arrow("  #3.   missing (not found)"), "  #3.   missing (not found)")
 
     def test_footer_commands(self, _):
-        self.assertEqual(paint_footer("[R]un Sequence | [P]rev Page  [N]ext Page | [B]ack (Cancel)     Preparation"),
-                         "\x1b[33m[R]un Sequence\x1b[0m | \x1b[33m[P]rev Page\x1b[0m  \x1b[33m[N]ext Page\x1b[0m"
-                         " | \x1b[33m[B]ack (Cancel)\x1b[0m     Preparation")
-        self.assertEqual(paint_footer("< > | Done | Back (Cancel)     Configure Steps"), "< > | Done | Back (Cancel)     Configure Steps")
+        key = lambda k: f"\x1b[1;4;33m{k}\x1b[0m"
+        yellow = lambda t: f"\x1b[33m{t}\x1b[0m"
+        line = "[R]un Sequence | < Page 1/2 > | [B]ack (Cancel)     Preparation"
+        self.assertEqual(paint_footer(line),
+                         f"{key('R')}{yellow('un Sequence')} | {key('<')} Page 1/2 {key('>')} | {key('B')}{yellow('ack (Cancel)')}"
+                         "         Preparation")
+        self.assertEqual(visible_len(paint_footer(line)), len(line))  # the brackets' room goes to the gap
+        self.assertEqual(paint_footer("[P]rev Field  [N]ext Field     Card"), f"{key('P')}{yellow('rev Field')}  {key('N')}{yellow('ext Field')}         Card")
+        self.assertEqual(paint_footer("Run [1-3]     Execution"), "Run [1-3]     Execution")
+
+    def test_footer_keeps_brackets_without_colors(self, enabled):
+        enabled.return_value = False
+        self.assertEqual(paint_footer("[D]one | [B]ack     Configure"), "[D]one | [B]ack     Configure")
 
     def test_messages_errors_red_notices_green(self, _):
         self.assertEqual(paint_message("Invalid choice.", 80), "\x1b[31mError: Invalid choice.\x1b[0m")

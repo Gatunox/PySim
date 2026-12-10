@@ -48,6 +48,11 @@ def clear_screen_full():
     print("\033[H\033[2J\033[3J", end="")
 
 
+def page_nav(page: int, pages: int):
+    """The footer command that turns the pages of a long screen, with the page shown: '< Page 2/3 >'; None for one page."""
+    return f"< Page {page + 1}/{pages} >" if pages > 1 else None
+
+
 def draw_screen(context, body, *, title=None, top_right=None, hint=None, message="", commands=(), page_info=""):
     """Draws a whole screen but its prompt, the same on every screen:
 
@@ -62,6 +67,9 @@ def draw_screen(context, body, *, title=None, top_right=None, hint=None, message
     from .ui import ui
     message = message or getattr(context, "notice", "")
     context.notice = ""
+    if top_right and top_right.startswith("Page ") and "< >" in commands:  # the page goes in the footer, between < and >
+        commands = [f"< {top_right} >" if command == "< >" else command for command in commands]
+        top_right = None
     clear_screen_full()
     print(f"Connection status: {paint_connection(context.get_connection_status())}\n")
     print(context.get_breadcrumbs_menu())

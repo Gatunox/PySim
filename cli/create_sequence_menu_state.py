@@ -153,7 +153,7 @@ class CreateSequenceMenuState(State):
         body = [f"  Role: {role.capitalize()}", "", f"  Steps ({len(self.temp_data['steps'])}):"]
         body.extend([paint_arrow(f"    #{start + i + 1}. {self._label(context, step)}"[:ui.columns]) for i, step in enumerate(steps_on_page)])
         nav_cmds = ["< >"] if total_pages > 1 else []
-        commands = [" | ".join(nav_cmds), "Done", "Previous", "Back (Cancel)"]
+        commands = [" | ".join(nav_cmds), "[D]one", "[P]rev Step", "[B]ack (Cancel)"]
         pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
         wildcards = "/Any (response)" if role == "acquirer" else "/Approve /Decline"
         action_hint = f"Actions: /Add {wildcards} /Delete /Role"
@@ -234,7 +234,7 @@ class CreateSequenceMenuState(State):
     @trace_calls
     def _page_confirm(self, context):
         title = "Final Confirmation, Do you want to delete this sequence?" if self.is_deleting else "Final Confirmation, please review"
-        commands = ["Yes", "No"] if self.is_deleting else ["Save", "Cancel"]
+        commands = ["[Y]es", "[N]o"] if self.is_deleting else ["[S]ave", "[C]ancel"]
         self.list_page = 0  # Reset to page 1
         while True:
             body = [

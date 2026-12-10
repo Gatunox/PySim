@@ -9,7 +9,7 @@ try:
 except ImportError:
     msvcrt = None
 
-from .State import State, draw_screen
+from .State import State, draw_screen, page_nav
 from .ui import ui, paginate_blocks
 from lib.message_generator import MessageGenerator
 from lib.transaction_logger import log_transaction
@@ -18,7 +18,7 @@ from lib.formats import get_format
 from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, sequence_result, is_reply, is_awaited_request, APPROVE, WILDCARD_ROLES
 from lib import subfields
 from lib.step_view import message_lines
-from lib.colors import paint, paint_status, pad, paint_arrow, paint_span, paint_title
+from lib.colors import paint, paint_status, paint_arrow, paint_span, paint_title
 from lib.tags import parse_tags, all_tags, sequences_with_tags, sequence_tags, wrap_with_tags, fit_tag_lines
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
@@ -92,7 +92,7 @@ class ExecuteMenuState(State):
     def _render_selection_list(self, context, title, items, page_info_text, prompt_text, action_hint=None, tags=None):
         """Numbered items, each followed by its tags (tags[i]) when given; long ones go on to the next lines.
         Pages hold the lines that fit under the title."""
-        width = ui.columns - len(" Page 99/99")  # the first line of a page also holds the page number
+        width = ui.columns
         blocks = [wrap_with_tags(f"  {i+1}. {item}", tags[i] if tags else [], width, len(f"  {i+1}. "), MAX_ITEM_LINES) for i, item in enumerate(items)]
         title_lines = (len(title) if isinstance(title, list) else 1) + 1 if title else 0
         page_list = paginate_blocks(blocks, max(1, ui.rows - 2 - title_lines))
@@ -211,15 +211,14 @@ class ExecuteMenuState(State):
         body[-1:-1] = fit_tag_lines("    Tags:    ", tags, ui.columns, MAX_ITEM_LINES)
         steps = self.active_sequence.steps; per_page = max(1, ui.rows - 2 - len(body) - 1)  # the lines left under the options and the steps heading
         pages = math.ceil(len(steps) / per_page) or 1; self.step_list_page = min(self.step_list_page, pages - 1)
-        page_text = f"Page {self.step_list_page + 1}/{pages}" if pages > 1 else ""
-        body.append(f"  Steps of {self.active_sequence.name}:".ljust(ui.columns - len(page_text)) + page_text)
+        body.append(f"  Steps of {self.active_sequence.name}:")
         start = self.step_list_page * per_page
         for i, name in enumerate(steps[start:start + per_page], start=start):
             label = step_label(name, self.execution_role, context.test_message_manager.data, context.message_template_manager.data)
             line = f"    #{i+1}. {label}"[:ui.columns]
             name_at = len(f"    #{i+1}. ") + 2  # after the arrow
             body.append(paint_arrow(paint_span(line, name_at, name_at + len(name), "step")))
-        nav = "< >" if pages > 1 else None
+        nav = page_nav(self.step_list_page, pages)
         can_connect = not context.is_connected() and not context.simulator
         cmds = ["[R]un Sequence", "[C]onnect" if can_connect else None, nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
         hint = f"Actions: /timeout;  Run: R [times], up to {MAX_REPETITIONS} (R alone runs once)"
@@ -255,12 +254,11 @@ class ExecuteMenuState(State):
         body = ["  Configuration Options:", "", f"    Run:     every sequence {'with ' if self.batch_from == 5 else 'of '}{self.batch_name}", f"    Timeout: {self._timeout_text()}", ""]
         per_page = max(1, ui.rows - 2 - len(body) - 1)
         pages = math.ceil(len(self.batch) / per_page); self.step_list_page = min(self.step_list_page, pages - 1)
-        page_text = f"Page {self.step_list_page + 1}/{pages}" if pages > 1 else ""
-        body.append(f"  Sequences ({len(self.batch)}):".ljust(ui.columns - len(page_text)) + page_text)
+        body.append(f"  Sequences ({len(self.batch)}):")
         start = self.step_list_page * per_page
         for i, sequence in enumerate(self.batch[start:start + per_page], start=start):
             body.append(f"    #{i+1}. {sequence.name} ({sequence.role.capitalize()}, {len(sequence.steps)} steps)"[:ui.columns])
-        nav = "< >" if pages > 1 else None
+        nav = page_nav(self.step_list_page, pages)
         can_connect = not context.is_connected() and not context.simulator
         cmds = ["[R]un All", "[C]onnect" if can_connect else None, nav, "[B]ack"]
         choice = self._render_screen(context, None, body, cmds, "Preparation", "Enter action or command: ",
@@ -303,9 +301,8 @@ class ExecuteMenuState(State):
                 result = f" ({outcome['result']})"
                 lines.append(f"  {i+1}. {sequence.name}"[:ui.columns - len(result)] + f" ({paint_status(outcome['result'])})")
             per_page = max(1, ui.rows - 2 - 3); pages = math.ceil(len(lines) / per_page); page = min(page, pages - 1)
-            page_text = f"Page {page + 1}/{pages}" if pages > 1 else ""
-            body = [pad(paint_title(title), ui.columns - len(page_text)) + page_text, f"  {self.batch_name}", ""] + lines[page * per_page:(page + 1) * per_page]
-            nav = "< >" if pages > 1 else None
+            body = [paint_title(title), f"  {self.batch_name}", ""] + lines[page * per_page:(page + 1) * per_page]
+            nav = page_nav(page, pages)
             choice = self._render_screen(context, None, body, [nav, "[B]ack"], "Batch Results", "Enter number or command: ",
                                          action_hint="See a sequence's results: enter its number").lower()
             if choice == 'b': return
@@ -545,9 +542,8 @@ class ExecuteMenuState(State):
         step_line = paint_arrow(f"  {arrow} {paint(steps[index], 'step')} ({paint_status(self.step_statuses[index])})")
         per_page = max(1, ui.rows - 2 - 3); pages = math.ceil(len(lines) / per_page); page = 0  # under the heading, the step and a blank line
         while True:
-            page_text = f"Page {page + 1}/{pages}" if pages > 1 else ""
-            nav = "< >" if pages > 1 else None
-            body = [pad(paint_title(heading), ui.columns - len(page_text)) + page_text, step_line, ""] + lines[page * per_page:(page + 1) * per_page]
+            nav = page_nav(page, pages)
+            body = [paint_title(heading), step_line, ""] + lines[page * per_page:(page + 1) * per_page]
             choice = self._render_screen(context, None, body, [nav, "[B]ack"], "Step Message", "Enter command: ").lower()
             if choice == 'b': return
             if choice in ('<', 'prev') and page > 0: page -= 1
@@ -621,8 +617,8 @@ class ExecuteMenuState(State):
     def _draw_execution_screen(self, context, execution_status, action_hint=None, block_for_input=False):
         if self.headless: return None
         steps = self.active_sequence.steps; total_pages = math.ceil(len(steps) / ui.page_size(EXECUTION_STEPS_PER_PAGE)) or 1
-        page_text = f"Page {self.execution_page + 1}/{total_pages}"; final_action_hint = action_hint
-        pagination_controls, commands, prompt = "", [], ""
+        final_action_hint = action_hint
+        commands, prompt = [], ""
         run_text = f" (run {self.current_run + 1} of {self.repetitions})" if self.repetitions > 1 else ""
         if self.batch and execution_status in ('running', 'stopping'): run_text += f"  [sequence {self.batch_index + 1} of {len(self.batch)}]"
 
@@ -638,15 +634,11 @@ class ExecuteMenuState(State):
             prompt = "Enter command: "; commands = ["[B]ack"]
             commands.insert(0, "[V]iew Step")
             if len(self.run_statuses) > 1: commands.append(f"Run [1-{len(self.run_statuses)}]")
+            commands.insert(1, page_nav(self.execution_page, total_pages))
             if not final_action_hint:
-                final_action_hint = "View a step's message: V <step>" + ("; pages: < or >" if total_pages > 1 else "")
-            
-            if total_pages <= 1: pagination_controls = ""
-            elif self.execution_page == 0: pagination_controls = f"{page_text} >"
-            elif self.execution_page == total_pages - 1: pagination_controls = f"< {page_text}  "
-            else: pagination_controls = f"< {page_text} >"
+                final_action_hint = "View a step's message: V <step>"
 
-        body = [pad(paint_title(title), ui.columns - len(pagination_controls)) + pagination_controls, f"  {self.active_sequence.name}{run_text}", "", "Steps:"]
+        body = [paint_title(title), f"  {self.active_sequence.name}{run_text}", "", "Steps:"]
         start_index = self.execution_page * ui.page_size(EXECUTION_STEPS_PER_PAGE)
         steps_on_page = steps[start_index : start_index + ui.page_size(EXECUTION_STEPS_PER_PAGE)]
         for i, step in enumerate(steps_on_page, start=start_index):

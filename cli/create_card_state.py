@@ -1,7 +1,7 @@
 # file: cli/create_card_state.py (CORRECTED)
 
 import math
-from .State import State, draw_screen
+from .State import State, draw_screen, page_nav
 from .ui import ui
 
 from core.models import Card, CardType
@@ -258,9 +258,8 @@ class CreateCardState(State):
             body = [f"  Current Selection: {current_val or 'Not Set'}", ""]
             for i, name in enumerate(page_opts, start=start): body.append(f"  {i+1}. {name}")
             
-            nav_group = "< >" if total_pages > 1 else None
-            commands = [nav_group, "[C]ancel"]
-            page_info = f"Page {list_page+1}/{total_pages}"
+            commands = [page_nav(list_page, total_pages), "[C]ancel"]
+            page_info = prompt
             choice = self._render_screen(context, title, body, commands, page_info, "Enter number or command: ")
             self.error = ""
             if choice.lower() == 'c': return None

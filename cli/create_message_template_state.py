@@ -1,7 +1,7 @@
 # file: cli/create_message_template_state.py (CORRECTED)
 
 import math
-from .State import State, draw_screen
+from .State import State, draw_screen, page_nav
 from .ui import ui
 
 from core.types import TestCaseMessageFormat 
@@ -156,14 +156,8 @@ class CreateMessageTemplateState(State):
             start = self.mti_list_page * ui.page_size(10); mtis_on_page = mti_list[start : start + ui.page_size(10)]
             title = None 
             body = ["Select an MTI from the list", ""]
-            pagination_text = f"Page {self.mti_list_page+1}/{total_pages}" if total_pages > 1 else ""
-            page_lines = [f"  {i+1}. {mti} ({desc})" for i, (mti, desc) in enumerate(mtis_on_page, start=start)]
-            if pagination_text and page_lines:
-                first_line = page_lines[0]; padded_first_line = first_line.ljust(ui.columns - len(pagination_text)) + pagination_text
-                body.append(padded_first_line); body.extend(page_lines[1:])
-            else:
-                body.extend(page_lines)
-            commands = ["< >" if total_pages > 1 else None, "[B]ack"]; page_info = "Select MTI"
+            body.extend(f"  {i+1}. {mti} ({desc})" for i, (mti, desc) in enumerate(mtis_on_page, start=start))
+            commands = [page_nav(self.mti_list_page, total_pages), "[B]ack"]; page_info = "Select MTI"
             choice_str = self._render_screen(context, title, body, commands, page_info, "Enter number or command: ")
             choice = choice_str.lower()
             self.error = ""
@@ -212,7 +206,7 @@ class CreateMessageTemplateState(State):
                 cmd = choice[1:]
                 if cmd in ['d', 'del', 'delete']:
                     delete_prompt = "Enter element number to delete: "
-                    del_choice_str = self._render_screen(context, title, body, ["[B]ack"], "Delete Element", delete_prompt, body_top_right_text=pagination_text, action_hint=action_hint)
+                    del_choice_str = self._render_screen(context, title, body, ["[B]ack"], "Delete Element", delete_prompt, action_hint=action_hint)
                     if del_choice_str.lower() == 'b': continue
                     if not del_choice_str.isdigit():
                         self.error = "Invalid number."; continue

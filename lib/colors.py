@@ -9,7 +9,7 @@ import re
 import sys
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "gray": "90", "title": "1;36", "arrow": "1;32", "step": "1;97"}
+CODES = {"green": "32", "yellow": "33", "red": "31", "blue": "34", "magenta": "35", "cyan": "36", "light cyan": "96", "gray": "90", "title": "1;36", "arrow": "1;32", "step": "1;97", "key": "1;4;33"}
 STATUS_COLORS = {"Pass": "green", "Warning": "yellow", "Fail": "red"}
 STATE_COLORS = {"Pending": "gray", "Skipped": "gray", "Not run": "gray", "Sent": "cyan", "Waiting": "cyan", "Cancelled": "yellow", "Failed": "red"}
 
@@ -63,8 +63,16 @@ def paint_title(title: str) -> str:
 
 
 def paint_footer(line: str) -> str:
-    """In yellow, the commands of a footer that have a key: [R]un Sequence, [B]ack (Cancel)... up to the next ' | ' or wide gap."""
-    return re.sub(r"\[[A-Za-z]\].*?(?=\s\|\s|\s{2,}|$)", lambda m: paint(m.group(0), "yellow"), line)
+    """The commands of a footer: [R]un Sequence becomes Run Sequence in yellow, its key (R) bold and underlined;
+    the < and > of '< Page 1/2 >' the same. The brackets go only when there are colors, and the line keeps its width."""
+    if not enabled():
+        return line
+    removed = len(re.findall(r"\[[A-Za-z]\]", line)) * 2
+    line = re.sub(r"\[([A-Za-z])\](.*?)(?=\s\|\s|\s{2,}|$)", lambda m: paint(m.group(1), "key") + paint(m.group(2), "yellow"), line)
+    line = re.sub(r"(?<!\S)([<>])(?=\s|$)", lambda m: paint(m.group(1), "key"), line)
+    gaps = list(re.finditer(r"\s{2,}", line))
+    at = gaps[-1].start() if gaps else len(line)
+    return line[:at] + " " * removed + line[at:]
 
 
 def paint_body(lines: list[str]) -> list[str]:

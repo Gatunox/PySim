@@ -146,7 +146,7 @@ class ConfigureTestMessageMenuState(State):
     def _list_pages(self, context, test_messages) -> list[list[str]]:
         """The list's lines split into pages. A message whose tags do not fit on its line goes on to the next ones,
         so pages are filled by lines, never splitting a message across two pages."""
-        width = ui.columns - len(" Page 99/99")  # the first line of a page also holds the page number
+        width = ui.columns
         rows = ui.page_size(10)
         pages, page = [], []
         for i, t in enumerate(test_messages):

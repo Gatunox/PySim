@@ -145,7 +145,7 @@ class CreateTestMessageState(State):
         body = ["  Available Templates:"]
         body.extend([f"    {i+1}. {t.mti} - {t.name}" for i, t in enumerate(templates_on_page, start=start)])
         nav_cmds = ["< >"] if total_pages > 1 else []
-        commands = [" | ".join(nav_cmds), "Back"]
+        commands = [" | ".join(nav_cmds), "[B]ack"]
         pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
         choice = self._render_screen(context, title, body, commands, "Select Template", "Enter number or command: ", body_top_right_text=pagination_text).lower()
         self.error = ""
@@ -233,7 +233,7 @@ class CreateTestMessageState(State):
             self.list_page = min(self.list_page, total_pages - 1)
             body = header + pages[self.list_page]
             nav_cmds = ["< >"] if total_pages > 1 else []
-            commands = [" | ".join(nav_cmds), "Done", "Previous", "Back (Cancel)"]
+            commands = [" | ".join(nav_cmds), "[D]one", "[P]rev Step", "[B]ack (Cancel)"]
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
             action_hint = "Actions: /Add /Delete /Tags"
             choice = self._render_screen(context, title, body, commands, "Configure Elements", "Enter DE number or command: ", body_top_right_text=pagination_text, action_hint=action_hint).lower()
@@ -361,7 +361,7 @@ class CreateTestMessageState(State):
                 chunk = remaining[:60]
                 body.append(f"               [{chunk}]")
                 remaining = remaining[60:]
-        commands = ["Back"]
+        commands = ["[B]ack"]
         page_info = "Configure Element"
         prompt = "Enter Value: " if (len(valid_options) == 1 and valid_options[0][1] == "FIXED" and not has_select) else "Enter Value or Action: "
         self.error = ""
@@ -467,7 +467,7 @@ class CreateTestMessageState(State):
         body += [f"    {i}. {l.name} ({l.layout_type})"[:ui.columns] for i, l in enumerate(layouts, start=1)]
         self.error = ""
         while True:
-            choice = self._render_screen(context, f"Subfield layout for DE-{de_num}", body, ["Back"], "Subfield Layout", "Enter number: ")
+            choice = self._render_screen(context, f"Subfield layout for DE-{de_num}", body, ["[B]ack"], "Subfield Layout", "Enter number: ")
             if choice in ["b", "back"]:
                 return None
             if choice.isdigit() and 1 <= int(choice) <= len(layouts):
@@ -500,7 +500,7 @@ class CreateTestMessageState(State):
             body.extend(["", f"  Value: [{preview}]"[:ui.columns]])
             nav_cmds = ["< >"] if total_pages > 1 else []
             pagination_text = f"Page {page + 1}/{total_pages}" if total_pages > 1 else ""
-            commands = [" | ".join(nav_cmds), "Done", "Back (Cancel)"]
+            commands = [" | ".join(nav_cmds), "[D]one", "[B]ack (Cancel)"]
             choice = self._render_screen(context, title, body, commands, "Configure Subfields", "Enter subfield number or command: ",
                                          body_top_right_text=pagination_text, action_hint="Enter a number to set or clear a subfield").lower()
             self.error = ""
@@ -546,7 +546,7 @@ class CreateTestMessageState(State):
         body = ["  Available Cards:"]
         body.extend([f"    {start + i + 1}. {c.name}" for i, c in enumerate(options_on_page)])
         nav_cmds = ["< >"] if total_pages > 1 else []
-        commands = [" | ".join(nav_cmds), "Back"]
+        commands = [" | ".join(nav_cmds), "[B]ack"]
         pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
         choice = self._render_screen(context, title, body, commands, "Select Card", "Enter number: ", body_top_right_text=pagination_text).lower()
         if choice in ["b", "back"]:
@@ -603,7 +603,7 @@ class CreateTestMessageState(State):
                 desc_truncated = desc if len(desc) <= 60 else desc[:57] + "..."
                 body.append(f"    {start + i + 1}. {code} - {desc_truncated}")
             nav_cmds = ["< >"] if total_pages > 1 else []
-            commands = [" | ".join(nav_cmds), "Back"]
+            commands = [" | ".join(nav_cmds), "[B]ack"]
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
             choice = self._render_screen(context, title, body, commands, "Select Value", "Enter number or command: ", body_top_right_text=pagination_text).lower()
             self.error = ""
@@ -640,7 +640,7 @@ class CreateTestMessageState(State):
         while True:
             body = [f"  {len(tags)} tag(s) in use:"] + [f"    {paint(tag, 'blue')}" for tag in tags[page * per_page:(page + 1) * per_page]]
             pagination_text = f"Page {page + 1}/{total_pages}" if total_pages > 1 else ""
-            choice = self._render_screen(context, "All Tags in Use", body, ["< >" if total_pages > 1 else "", "Back"],
+            choice = self._render_screen(context, "All Tags in Use", body, ["< >" if total_pages > 1 else "", "[B]ack"],
                                          "View Tags", "Enter command: ", body_top_right_text=pagination_text).strip().lower()
             if choice == "<" and page > 0: page -= 1
             elif choice == ">" and page < total_pages - 1: page += 1
@@ -683,7 +683,7 @@ class CreateTestMessageState(State):
             if others:  # in the lines left; the rest are summed up as +N tags, and /View lists them all
                 body += ["", *fit_tag_lines("  Other tags in use: ", others, ui.columns, room - len(body) - 1)]
             hint = "Actions: /View;  Add: tag[, other tag], Remove: -tag or -1(Last) or -(all)"
-            choice = self._render_screen(context, f"Tags of '{self.temp_data['name']}'"[:ui.columns], body[:room], ["Back"],
+            choice = self._render_screen(context, f"Tags of '{self.temp_data['name']}'"[:ui.columns], body[:room], ["[B]ack"],
                                          "Configure Tags", "Enter Tag[s] or action: ", action_hint=hint)
             self.error = ""  # an error is shown once
             if choice.strip().lower() in ["b", "back", ""]:
@@ -699,7 +699,7 @@ class CreateTestMessageState(State):
     @trace_calls
     def _page_confirm(self, context):
         title = "Final Confirmation, Do you want to delete this message?" if self.is_deleting else "Final Confirmation, please review"
-        commands = ["Yes", "No"] if self.is_deleting else ["Save", "Cancel"]
+        commands = ["[Y]es", "[N]o"] if self.is_deleting else ["[S]ave", "[C]ancel"]
         self.list_page = 0  # Reset to page 1
         while True:
             body = [

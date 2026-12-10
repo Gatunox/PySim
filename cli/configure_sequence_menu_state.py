@@ -400,7 +400,7 @@ class ConfigureSequenceMenuState(State):
     def _sequence_pages(context, sequences, label) -> list[list[str]]:
         """The numbered sequences, each with its tags (on more lines when they do not fit), in pages that fit
         under the title and the list's heading."""
-        width = ui.columns - len(" Page 99/99")  # the heading line also holds the page number
+        width = ui.columns
         blocks = [wrap_with_tags(f"    {i+1}. {label(seq)}", sorted(sequence_tags(seq, context.test_message_manager.data)), width, len(f"    {i+1}. "), 3)
                   for i, seq in enumerate(sequences)]
         return paginate_blocks(blocks, max(1, ui.rows - 2 - 2 - 1))

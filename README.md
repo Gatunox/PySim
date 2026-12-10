@@ -82,8 +82,9 @@ Everything is saved as JSON in `data/` as soon as you confirm it. A file that ca
 ### Moving around the screens
 
 - **Menus:** type the option number. `B` always goes back.
+- **Commands:** the footer lists the commands; type the key shown bold and underlined, the first letter (`B` for Back). Without colors (`NO_COLOR`, or output that is not a terminal) the key is shown in brackets, as in `[B]ack`.
 - **Banks, prefixes, keys, cards and connections:** a menu with 1. Create, 2. Modify, 3. Delete.
-- **Templates, test messages and sequences:** a list; type an item's number to view it. Actions start with `/`: `/new`, `/modify`, `/copy`, `/delete`, or just their first letter (`/n`, `/m`, `/c`, `/d`). Long lists and long screens have pages: `>` and `<` turn them, everywhere. `N` and `P` are only for the next and previous step of a wizard.
+- **Templates, test messages and sequences:** a list; type an item's number to view it. Actions start with `/`: `/new`, `/modify`, `/copy`, `/delete`, or just their first letter (`/n`, `/m`, `/c`, `/d`). Long lists and long screens have pages: the footer shows `< Page 1/3 >`, and `>` and `<` turn them, everywhere. `N` and `P` are only for the next and previous step of a wizard.
 - **Editors:** these are wizards, one step per screen. `N` goes to the next step, `P` to the previous one, `D` finishes, and `B` cancels without saving. Each editor ends on a review screen where you save or discard.
 - **Renaming and deleting:** test messages name their template and their card, and sequences name their test messages. When you rename a template, a card or a test message, whatever uses it follows the new name, and the notice says how many were updated. Deleting one of them first lists what still uses it.
 
