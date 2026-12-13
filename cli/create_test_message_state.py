@@ -22,6 +22,7 @@ class CreateTestMessageState(State):
     def __init__(self):
         self._reset_state()
         self.copy_source = ""  # set by the test message list before a copy: the name of the message copied
+        self.start_at = None  # set by the view before /Modify: its page, which the elements open on
 
     @trace_calls
     def __eq__(self, other):
@@ -61,6 +62,7 @@ class CreateTestMessageState(State):
                 "tags": list(context.active_work_in_progress.tags),
             }
             self.page = 2  # Start at elements for edit
+            self.list_page, self.start_at = self.start_at or 0, None  # opened from a view's page: the same page (or the last one)
         elif context.is_deleting:
             # For delete, use current test message and go to confirmation
             self.is_deleting = True

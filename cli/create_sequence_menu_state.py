@@ -17,6 +17,7 @@ class CreateSequenceMenuState(State):
     def __init__(self):
         self._reset_state()
         self.copy_source = ""  # set by the sequence list before a copy: the name of the sequence copied
+        self.start_at = None  # set by the view before /Modify: its page, which the steps open on
 
     @trace_calls
     def __eq__(self, other):
@@ -44,12 +45,14 @@ class CreateSequenceMenuState(State):
             self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps),
                               "role": context.active_work_in_progress.role}
             self.page = 1
+            self.list_page = self.start_at or 0  # opened from a view's page: the same page (or the last one)
         elif context.is_deleting:
             self.is_deleting = True
             self.temp_data = {"name": context.active_work_in_progress.name, "steps": copy.deepcopy(context.active_work_in_progress.steps),
                               "role": context.active_work_in_progress.role}
             self.page = 2  # Start at confirmation for delete
         copy_source, self.copy_source = self.copy_source, ""
+        self.start_at = None
         if not (self.is_editing or self.is_deleting or copy_source) and context.active_work_in_progress:
             # a new sequence is created in the subgroup it was started from: the name typed is its last part
             self.name_prefix = context.active_work_in_progress.name if context.active_work_in_progress.name.endswith(".") else ""

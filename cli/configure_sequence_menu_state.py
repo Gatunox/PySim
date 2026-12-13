@@ -25,6 +25,7 @@ class ConfigureSequenceMenuState(State):
         self.error = ""
         self.list_page = 0
         self.view_page = 0
+        self.modify_from = None  # the view's page when /Modify was typed: the editor opens on the same page
         self.current_group = None
         self.current_subgroup = None
 
@@ -463,8 +464,9 @@ class ConfigureSequenceMenuState(State):
         # the index in the whole list, which is what saving uses (the one passed in is the index in the list shown)
         context.editing_item_index = context.test_sequence_manager.data.index(sequence)
         context.active_work_in_progress = copy.deepcopy(sequence)
-        context.get_state('CreateSequenceMenuState').is_editing = True
-        return context.get_state('CreateSequenceMenuState')
+        editor = context.get_state('CreateSequenceMenuState')
+        editor.start_at, self.modify_from = self.modify_from, None
+        return editor
 
     def _page_view_sequence(self, context, sequence: TestSequence):
         """Displays a read-only summary of a single test sequence with pagination."""
@@ -496,6 +498,7 @@ class ConfigureSequenceMenuState(State):
                 self.view_page = 0  # Reset view page on exit
                 return None
             if choice in ['/m', '/modify']:
+                self.modify_from = self.view_page
                 self.view_page = 0
                 return 'modify'
             if choice in ['<', 'prev'] and self.view_page > 0:

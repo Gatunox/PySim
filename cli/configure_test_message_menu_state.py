@@ -25,6 +25,7 @@ class ConfigureTestMessageMenuState(State):
         self.error = ""
         self.test_message_list_page = 0
         self.view_page = 0
+        self.modify_from = None  # the view's page when /Modify was typed: the editor opens on the same page
 
     @trace_calls
     def __eq__(self, other):
@@ -133,6 +134,7 @@ class ConfigureTestMessageMenuState(State):
                 self.view_page = 0  # Reset view page on exit
                 return None
             if choice in ['/m', '/modify']:
+                self.modify_from = self.view_page
                 self.view_page = 0
                 return 'modify'
             if choice in ['<', 'prev'] and self.view_page > 0:
@@ -175,8 +177,9 @@ class ConfigureTestMessageMenuState(State):
         # the index in the whole list, which is what saving uses (the one passed in is the index in the sorted list shown)
         context.editing_item_index = context.test_message_manager.data.index(test_message)
         context.active_work_in_progress = copy.deepcopy(test_message)
-        context.get_state('CreateTestMessageState').is_editing = True
-        return context.get_state('CreateTestMessageState')
+        editor = context.get_state('CreateTestMessageState')
+        editor.start_at, self.modify_from = self.modify_from, None
+        return editor
 
     @trace_calls
     def handle_input(self, context):
