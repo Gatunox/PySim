@@ -397,28 +397,17 @@ class CreateTestMessageState(State):
                         self._configure_subfields(context, de_num, layout, current_tcv)
                         return
                     elif cmd in ["c", "content"] and len(valid_options) > 0:
-                        # Prompt for value type number
-                        options_display = ", ".join(f"{num} {name}" for num, name in valid_options)
-                        choice = input(f"Enter value type number ({options_display}): ").strip()
-                        if choice == "":
-                            continue  # Silently disregard empty input
-                        try:
-                            value_type_num = int(choice)
-                            for num, name in valid_options:
-                                if value_type_num == num:
-                                    new_type = type_options.get(num)
-                                    new_tcv = current_tcv if new_type == current_tcv.value_type == TestCaseValueType.SUBFIELDS \
-                                        else TestCaseValue(value_type=new_type)
-                                    if new_type in FILL_TYPES:
-                                        new_tcv.value = fill(new_type, data_type, max_length)
-                                    self.temp_data["element_values"][de_num] = new_tcv
-                                    if new_tcv.value_type == TestCaseValueType.SUBFIELDS:
-                                        self._configure_element(context, de_num, new_tcv, template)  # shows /Subfields
-                                    return
-                            self.error = f"Error: Invalid content type number."
-                        except ValueError:
-                            self.error = f"Error: Invalid input. Please enter a number."
-                        continue
+                        new_type = self._choose_content(context, de_num, [type_options[num] for num, _ in valid_options], current_tcv, data_type)
+                        if not new_type:
+                            continue
+                        new_tcv = current_tcv if new_type == current_tcv.value_type == TestCaseValueType.SUBFIELDS \
+                            else TestCaseValue(value_type=new_type)
+                        if new_type in FILL_TYPES:
+                            new_tcv.value = fill(new_type, data_type, max_length)
+                        self.temp_data["element_values"][de_num] = new_tcv
+                        if new_tcv.value_type == TestCaseValueType.SUBFIELDS:
+                            self._configure_element(context, de_num, new_tcv, template)  # shows /Subfields
+                        return
                     else:
                         self.error = f"Error: Invalid action."
                         continue
@@ -466,6 +455,31 @@ class CreateTestMessageState(State):
         if not layout:
             self.error = f"Error: {defs.name} defines no subfield layout '{tcv.layout}' for DE-{de_num}."
         return layout
+
+    def _choose_content(self, context, de_num, value_types, current_tcv, data_type):
+        """Lists the contents the DE allows, one per line; returns the one chosen, or None."""
+        about = {
+            TestCaseValueType.FIXED: "a value you type",
+            TestCaseValueType.CALCULATED: "worked out when the message is sent",
+            TestCaseValueType.COPY: "taken from the request",
+            TestCaseValueType.INCREMENT: "the request's value plus one",
+            TestCaseValueType.RANDOM: "a random number of the DE's length",
+            TestCaseValueType.SUBFIELDS: "built from subfields",
+            TestCaseValueType.ZEROS: "all zeros, the DE's whole length",
+            TestCaseValueType.BLANKS: "all spaces, the DE's whole length",
+            TestCaseValueType.SEQUENCE: f"{fill(TestCaseValueType.SEQUENCE, data_type, 10)}..., the DE's whole length",
+        }
+        current = "CARD" if current_tcv.value_type == TestCaseValueType.FROM_CARD else current_tcv.value_type.name
+        body = [f"  Current: {current}", ""]
+        body += [f"    {i}. {t.name:<11} {about.get(t, '')}"[:ui.columns] for i, t in enumerate(value_types, start=1)]
+        self.error = ""
+        while True:
+            choice = self._render_screen(context, f"Content of DE-{de_num}", body, ["[B]ack"], "Select Content", "Enter number: ").strip().lower()
+            if choice in ["b", "back"]:
+                return None
+            if choice.isdigit() and 1 <= int(choice) <= len(value_types):
+                return value_types[int(choice) - 1]
+            self.error = f"Error: Enter a number from 1 to {len(value_types)}."
 
     def _choose_layout(self, context, defs, de_num, current_tcv):
         """Asks which of the DE's subfield layouts builds it; returns the new SUBFIELDS value, or None if nothing was chosen."""

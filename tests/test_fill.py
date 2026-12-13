@@ -48,19 +48,22 @@ class TestChoosingAFill(unittest.TestCase):
             editor._configure_element(SimpleNamespace(), de_num, TestCaseValue(T.FIXED, ""), template)
         return editor.temp_data["element_values"][de_num]
 
-    def test_fixed_and_variable_des_fill_to_their_length(self, _):
-        self.assertEqual(self.choose(37, 9), TestCaseValue(T.SEQUENCE, "ABCDEFGHIJKL"))  # an, fixed 12
-        self.assertEqual(self.choose(4, 7), TestCaseValue(T.ZEROS, "0" * 12))            # n, fixed 12
-        self.assertEqual(self.choose(43, 8), TestCaseValue(T.BLANKS, " " * 40))          # ans, fixed 40
-        self.assertEqual(self.choose(2, 9), TestCaseValue(T.SEQUENCE, "1234567890123456789"))  # n, up to 19
+    def test_fixed_and_variable_des_fill_to_their_length(self, _):  # numbers as listed for a request DE
+        self.assertEqual(self.choose(37, 4), TestCaseValue(T.SEQUENCE, "ABCDEFGHIJKL"))  # an, fixed 12: FIXED ZEROS BLANKS SEQUENCE
+        self.assertEqual(self.choose(4, 4), TestCaseValue(T.ZEROS, "0" * 12))            # n, fixed 12: FIXED INCREMENT RANDOM ZEROS SEQUENCE
+        self.assertEqual(self.choose(43, 3), TestCaseValue(T.BLANKS, " " * 40))          # ans, fixed 40
+        self.assertEqual(self.choose(2, 3), TestCaseValue(T.SEQUENCE, "1234567890123456789"))  # n, up to 19: FIXED ZEROS SEQUENCE
 
-    def test_a_fill_the_de_does_not_take_is_refused(self, screen):
+    def test_the_list_shows_only_what_the_de_takes(self, screen):
         editor = CreateTestMessageState()
         template = MessageTemplate("tpl", "0200", "ISO", [4])
-        with mock.patch("builtins.input", side_effect=["/content", "8", "b"]):  # BLANKS in a numeric DE
+        with mock.patch("builtins.input", side_effect=["/content", "6", "b", "b"]):  # 6 is past the list
             editor._configure_element(SimpleNamespace(), 4, TestCaseValue(T.FIXED, ""), template)
         self.assertNotIn(4, editor.temp_data["element_values"])
-        self.assertIn("Invalid content type number", str(screen.call_args))
+        content_screen = str(screen.call_args_list[2])
+        self.assertIn("5. SEQUENCE    1234567890...", content_screen)
+        self.assertNotIn("BLANKS", content_screen)
+        self.assertIn("Enter a number from 1 to 5.", content_screen)
 
 
 if __name__ == "__main__":
