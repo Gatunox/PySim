@@ -32,7 +32,8 @@ class ConfigureMenuState(State):
             "  4. Cards",
             "  5. Message Templates",
             "  6. Test Messages",
-            "  7. Test Sequences"
+            "  7. Test Sequences",
+            "  8. Subfield Layouts",
         ]
         commands = ["[B]ack"]
         page_info = "Menu"
@@ -54,6 +55,8 @@ class ConfigureMenuState(State):
                 return context.get_state('ConfigureTestMessageMenuState')
             elif choice == "7":
                 return context.get_state('ConfigureSequenceMenuState')
+            elif choice == "8":
+                return context.get_state('SubfieldLayoutSettingsMenuState')
             elif choice == "b":
                 return context.back_to_previous_state()
             else:

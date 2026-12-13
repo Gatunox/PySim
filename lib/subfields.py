@@ -201,7 +201,7 @@ def _decode_body(layout: SubfieldLayout, raw: str) -> dict[str, str]:
 
 def layouts_for_test_message(test_message, definitions) -> dict[int, SubfieldLayout]:
     """Returns {DE number: layout} for the SUBFIELDS values of a test message, failing if a layout is unset or
-    is not one of that DE's layouts in the network's definitions (lib/definitions.py)."""
+    is not one of that DE's layouts for the network (Configure > Subfield Layouts)."""
     result = {}
     for de_num, tcv in test_message.element_values.items():
         if tcv.value_type != TestCaseValueType.SUBFIELDS:
@@ -215,6 +215,6 @@ def layouts_for_test_message(test_message, definitions) -> dict[int, SubfieldLay
             raise MessageGenerationError(
                 f"Subfield layout '{tcv.layout}' not found",
                 f"Test message '{test_message.name}' uses subfield layout '{tcv.layout}' for DE-{de_num}, "
-                f"but {definitions.name} defines no such layout for DE-{de_num}.", de_num)
+                f"but {definitions.name} has no such layout for DE-{de_num} (Configure > Subfield Layouts).", de_num)
         result[de_num] = layout
     return result

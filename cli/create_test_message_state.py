@@ -1,12 +1,12 @@
 import inspect
 import math
-from .State import State, draw_screen
+from .State import State, draw_screen, page_nav
 from .ui import ui
 from core.models import TestMessage, TestCaseValue, TestCaseValueType
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
 from lib import subfields
-from lib.fill import fill, FILL_TYPES
+from lib.fill import fill, FILL_TYPES, FILLS_BY_DATA_TYPE
 from lib.colors import paint
 from lib.tags import edit_tags, all_tags, fit_tag_lines
 from lib.references import test_message_users, used_by_lines
@@ -394,10 +394,10 @@ class CreateTestMessageState(State):
                             return
                         continue
                     elif layout and (cmd in ["sf", "subfields"] or (cmd == "s" and not has_select)):
-                        self._configure_subfields(context, de_num, layout, current_tcv)
+                        self._configure_subfields(context, de_num, layout, current_tcv, mti_response)
                         return
                     elif cmd in ["c", "content"] and len(valid_options) > 0:
-                        new_type = self._choose_content(context, de_num, [type_options[num] for num, _ in valid_options], current_tcv, data_type)
+                        new_type = self._choose_content(context, f"Content of DE-{de_num}", [type_options[num] for num, _ in valid_options], content_display.strip(), data_type)
                         if not new_type:
                             continue
                         new_tcv = current_tcv if new_type == current_tcv.value_type == TestCaseValueType.SUBFIELDS \
@@ -444,7 +444,8 @@ class CreateTestMessageState(State):
     def _value_display(tcv) -> str:
         """Text shown for a DE value; SUBFIELDS values are shown as id=value pairs."""
         if tcv.value_type == TestCaseValueType.SUBFIELDS:
-            return " ".join(f"{k}={v}" for k, v in tcv.subfields.items()) or "Not Set"
+            return " ".join(f"{k}={kind if (kind := tcv.subfield_types.get(k)) in ('COPY', 'RANDOM') else v}"
+                            for k, v in tcv.subfields.items()) or "Not Set"
         return tcv.value if tcv.value else "Not Set"
 
     def _get_layout(self, defs, de_num, tcv):
@@ -456,25 +457,24 @@ class CreateTestMessageState(State):
             self.error = f"Error: {defs.name} defines no subfield layout '{tcv.layout}' for DE-{de_num}."
         return layout
 
-    def _choose_content(self, context, de_num, value_types, current_tcv, data_type):
-        """Lists the contents the DE allows, one per line; returns the one chosen, or None."""
+    def _choose_content(self, context, title, value_types, current, data_type):
+        """Lists the contents allowed, one per line; returns the one chosen, or None."""
         about = {
             TestCaseValueType.FIXED: "a value you type",
             TestCaseValueType.CALCULATED: "worked out when the message is sent",
             TestCaseValueType.COPY: "taken from the request",
             TestCaseValueType.INCREMENT: "the request's value plus one",
-            TestCaseValueType.RANDOM: "a random number of the DE's length",
+            TestCaseValueType.RANDOM: "a random number, the whole length",
             TestCaseValueType.SUBFIELDS: "built from subfields",
-            TestCaseValueType.ZEROS: "all zeros, the DE's whole length",
-            TestCaseValueType.BLANKS: "all spaces, the DE's whole length",
-            TestCaseValueType.SEQUENCE: f"{fill(TestCaseValueType.SEQUENCE, data_type, 10)}..., the DE's whole length",
+            TestCaseValueType.ZEROS: "all zeros, the whole length",
+            TestCaseValueType.BLANKS: "all spaces, the whole length",
+            TestCaseValueType.SEQUENCE: f"{fill(TestCaseValueType.SEQUENCE, data_type, 10)}..., the whole length",
         }
-        current = "CARD" if current_tcv.value_type == TestCaseValueType.FROM_CARD else current_tcv.value_type.name
         body = [f"  Current: {current}", ""]
         body += [f"    {i}. {t.name:<11} {about.get(t, '')}"[:ui.columns] for i, t in enumerate(value_types, start=1)]
         self.error = ""
         while True:
-            choice = self._render_screen(context, f"Content of DE-{de_num}", body, ["[B]ack"], "Select Content", "Enter number: ").strip().lower()
+            choice = self._render_screen(context, title, body, ["[B]ack"], "Select Content", "Enter number: ").strip().lower()
             if choice in ["b", "back"]:
                 return None
             if choice.isdigit() and 1 <= int(choice) <= len(value_types):
@@ -485,7 +485,7 @@ class CreateTestMessageState(State):
         """Asks which of the DE's subfield layouts builds it; returns the new SUBFIELDS value, or None if nothing was chosen."""
         layouts = defs.layouts(de_num)
         if not layouts:
-            self.error = f"Error: {defs.name} defines no subfield layouts for DE-{de_num} (subfield_layouts in its definitions)."; return None
+            self.error = f"Error: {defs.name} has no subfield layouts for DE-{de_num}; make one in Configure > Subfield Layouts."; return None
         body = [f"  Current: {current_tcv.layout or 'Not Set'}", ""]
         body += [f"    {i}. {l.name} ({l.layout_type})"[:ui.columns] for i, l in enumerate(layouts, start=1)]
         self.error = ""
@@ -501,9 +501,11 @@ class CreateTestMessageState(State):
             self.error = "Error: Invalid number."
 
     @trace_calls
-    def _configure_subfields(self, context, de_num, layout, current_tcv):
-        """Edits the subfield values of a DE; saved as a SUBFIELDS value on Done."""
-        values = dict(current_tcv.subfields) if current_tcv.value_type == TestCaseValueType.SUBFIELDS else {}
+    def _configure_subfields(self, context, de_num, layout, current_tcv, mti_response):
+        """Lists the subfields of a DE; a number configures one, like a DE. Saved as a SUBFIELDS value on Done."""
+        is_mine = current_tcv.value_type == TestCaseValueType.SUBFIELDS
+        values = dict(current_tcv.subfields) if is_mine else {}
+        kinds = dict(current_tcv.subfield_types) if is_mine else {}  # id -> content; FIXED if absent
         page = 0
         self.error = ""
         while True:
@@ -515,17 +517,12 @@ class CreateTestMessageState(State):
             for i, sf in enumerate(layout.all_subfields[start:start + ui.page_size(9)], start=start + 1):
                 length = f"{sf.data_type} {sf.length_type} {sf.length}" if sf.length_type != "fixed" else f"{sf.data_type} {sf.length}"
                 label = f"    {i}. {sf.id:<4} {sf.name[:24]:<24} ({length})"
-                body.append(f"{label} [{values[sf.id]}]"[:ui.columns] if sf.id in values else f"{label} -")
-            try:
-                preview = subfields.encode(layout, values, de_num) if values else ""
-            except MessageGenerationError as e:
-                preview = f"(invalid: {e})"
-            body.extend(["", f"  Value: [{preview}]"[:ui.columns]])
-            nav_cmds = ["< >"] if total_pages > 1 else []
+                body.append(f"{label} - {self._subfield_display(sf.id, values, kinds)}"[:ui.columns])
+            body.extend(["", f"  Value: [{self._subfields_preview(layout, values, kinds, de_num)}]"[:ui.columns]])
             pagination_text = f"Page {page + 1}/{total_pages}" if total_pages > 1 else ""
-            commands = [" | ".join(nav_cmds), "[D]one", "[B]ack (Cancel)"]
-            choice = self._render_screen(context, title, body, commands, "Configure Subfields", "Enter subfield number or command: ",
-                                         body_top_right_text=pagination_text, action_hint="Enter a number to set or clear a subfield").lower()
+            commands = [page_nav(page, total_pages), "[D]one", "[B]ack (Cancel)"]
+            choice = self._render_screen(context, title, body, commands, "Configure Subfields", "Enter a number to configure, an action, or command: ",
+                                         body_top_right_text=pagination_text, action_hint="Actions: /Clear <number>").strip().lower()
             self.error = ""
             if choice in ["b", "back"]:
                 return
@@ -537,22 +534,93 @@ class CreateTestMessageState(State):
                 if not values:
                     self.temp_data["element_values"][de_num] = TestCaseValue(TestCaseValueType.FIXED, "")
                     return
-                try:
-                    subfields.encode(layout, values, de_num)
-                except MessageGenerationError as e:
-                    self.error = f"Error: {e}"; continue
-                ordered = {sf.id: values[sf.id] for sf in layout.all_subfields if sf.id in values}
-                self.temp_data["element_values"][de_num] = TestCaseValue(TestCaseValueType.SUBFIELDS, subfields=ordered, layout=layout.name)
+                missing = [sf.id for sf in layout.leading if sf.id not in values]
+                if missing:
+                    self.error = f"Error: Leading subfield(s) {', '.join(missing)} must have a value."; continue
+                if not any(kinds.get(k) in ("COPY", "RANDOM") for k in values):  # else it is only built when sent
+                    try:
+                        subfields.encode(layout, values, de_num)
+                    except MessageGenerationError as e:
+                        self.error = f"Error: {e}"; continue
+                order = [sf.id for sf in layout.all_subfields]
+                ordered = {sf_id: values[sf_id] for sf_id in order if sf_id in values}
+                ordered_kinds = {sf_id: kinds[sf_id] for sf_id in order if sf_id in values and kinds.get(sf_id, "FIXED") != "FIXED"}
+                self.temp_data["element_values"][de_num] = TestCaseValue(TestCaseValueType.SUBFIELDS, subfields=ordered, layout=layout.name,
+                                                                         subfield_types=ordered_kinds)
                 return
+            command, _, arg = choice.partition(" ")
+            if command in ["/c", "/clear"]:
+                arg = arg.strip()
+                if not arg.isdigit() or not (1 <= int(arg) <= len(layout.all_subfields)):
+                    self.error = f"Error: Enter /Clear and a subfield number from 1 to {len(layout.all_subfields)}, e.g. /Clear 1."; continue
+                sf_id = layout.all_subfields[int(arg) - 1].id
+                values.pop(sf_id, None); kinds.pop(sf_id, None)
+                continue
             if not choice.isdigit() or not (1 <= int(choice) <= len(layout.all_subfields)):
-                self.error = "Error: Invalid subfield number."; continue
-            sf = layout.all_subfields[int(choice) - 1]
-            value = input(f"Value for subfield {sf.id} (empty to clear): ")
-            if value == "":
-                values.pop(sf.id, None); continue
-            if (err := subfields.validate_subfield_value(sf, value)):
+                self.error = f"Error: Enter a subfield number from 1 to {len(layout.all_subfields)}."; continue
+            self._configure_subfield(context, de_num, layout.all_subfields[int(choice) - 1], values, kinds, mti_response)
+
+    @staticmethod
+    def _subfield_display(sf_id, values, kinds) -> str:
+        """'FIXED [12]', 'COPY', 'ZEROS [000]'... for a subfield; 'Not Set' when it has no value."""
+        if sf_id not in values:
+            return "Not Set"
+        kind = kinds.get(sf_id, "FIXED")
+        return kind if kind in ("COPY", "RANDOM") else f"{kind} [{values[sf_id]}]"
+
+    @staticmethod
+    def _subfields_preview(layout, values, kinds, de_num) -> str:
+        """The DE as it will go out; with COPY or RANDOM subfields it is only known when the message is sent."""
+        if not values:
+            return ""
+        if any(kinds.get(k) in ("COPY", "RANDOM") for k in values):
+            return "built when the message is sent (COPY / RANDOM subfields)"
+        try:
+            return subfields.encode(layout, values, de_num)
+        except MessageGenerationError as e:
+            return f"(invalid: {e})"
+
+    def _configure_subfield(self, context, de_num, sf, values, kinds, mti_response):
+        """One subfield, like a DE: type its value, or /Content picks where it comes from; /Clear empties it."""
+        defs = self._definitions(context)
+        allowed = [TestCaseValueType.FIXED]
+        if mti_response: allowed.append(TestCaseValueType.COPY)
+        if sf.data_type == "n": allowed.append(TestCaseValueType.RANDOM)
+        allowed += FILLS_BY_DATA_TYPE.get(sf.data_type, [])
+        self.error = ""
+        while True:
+            kind = kinds.get(sf.id, "FIXED") if sf.id in values else "Not Set"
+            value = values.get(sf.id, "") if kind not in ("COPY", "RANDOM", "Not Set") else ""
+            length = f"{sf.length_type} ({sf.length})" if sf.length_type != "fixed" else f"fixed ({sf.length})"
+            body = [f"  Format: {defs.iso_data_element_data_types.get(sf.data_type, sf.data_type)}",
+                    f"  Length: {length}",
+                    f"  Content: {kind}",
+                    f"  Value: [{len(value)}] [{value or 'Not Set'}]"[:ui.columns]]
+            choice = self._render_screen(context, f"DE-{de_num} subfield {sf.id} - {sf.name}", body, ["[B]ack"], "Configure Subfield",
+                                         "Enter Value or Action: ", action_hint="Actions: /Content /Clear")
+            self.error = ""
+            if choice.strip().lower() in ["b", "back"]:
+                return
+            if choice.strip().lower() in ["/c", "/content"]:
+                new_kind = self._choose_content(context, f"Content of DE-{de_num} subfield {sf.id}", allowed, kind, sf.data_type)
+                if new_kind is None:
+                    continue
+                if new_kind == TestCaseValueType.FIXED:
+                    if kinds.get(sf.id, "FIXED") != "FIXED":  # a value is typed next
+                        values.pop(sf.id, None); kinds.pop(sf.id, None)
+                    continue
+                values[sf.id] = fill(new_kind, sf.data_type, sf.length) if new_kind in FILL_TYPES else ""
+                kinds[sf.id] = new_kind.name
+                return
+            if choice.strip().lower() in ["/clear"]:
+                values.pop(sf.id, None); kinds.pop(sf.id, None)
+                return
+            if choice.startswith("/"):
+                self.error = "Error: Invalid action."; continue
+            if (err := subfields.validate_subfield_value(sf, choice)):
                 self.error = f"Error: {err}"; continue
-            values[sf.id] = value
+            values[sf.id] = choice; kinds.pop(sf.id, None)
+            return
 
     @trace_calls
     def _select_card(self, context, template):

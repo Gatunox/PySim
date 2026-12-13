@@ -16,7 +16,7 @@ def message_lines(message, width: int, expected=None, test_message=None, layouts
     With the expected message (a validated step): a mismatched value in red with the expected one under it (plain),
     a missing element and an extra one in yellow."""
     layouts = layouts or {}
-    mismatched = set(mismatched_elements(expected, message, test_message)) if expected is not None and test_message else set()
+    mismatched = set(mismatched_elements(expected, message, test_message, layouts)) if expected is not None and test_message else set()
     expected_keys = set(expected.elements) - {1} if expected is not None else set()
     received_keys = set(message.elements) - {1}
     mti_note = f" (expected {expected.mti})" if expected is not None and expected.mti != message.mti else ""

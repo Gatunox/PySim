@@ -10,12 +10,13 @@ from typing import Type
 from datetime import date, datetime
 from .data_manager import (
     BaseManager, BankManager, ConnectionManager, KeyManager, PrefixManager,
-    CardManager, MessageTemplateManager, TestSequenceManager, TestMessageManager
+    CardManager, MessageTemplateManager, TestSequenceManager, TestMessageManager, SubfieldLayoutManager
 )
 from .models import ConnectionValue
 from .network import IsoSimulator
 from lib.jsonfile import write_json
-from lib.references import rename_references
+from lib.definitions import use_layouts
+from lib.references import rename_references, layout_users, rename_layout_references
 from cli.State import State
 
 from cli.bank_settings_menu_state import BankSettingsMenuState
@@ -33,6 +34,8 @@ from cli.create_bank_menu_state import CreateBankMenuState
 from cli.create_connection_menu_state import CreateConnectionMenuState
 from cli.create_key_menu_state import CreateKeyMenuState
 from cli.create_prefix_menu_state import CreatePrefixMenuState
+from cli.create_subfield_layout_state import CreateSubfieldLayoutState
+from cli.subfield_layout_settings_menu_state import SubfieldLayoutSettingsMenuState
 from cli.create_sequence_menu_state import CreateSequenceMenuState
 from cli.create_test_message_state import CreateTestMessageState
 from cli.execute_menu_state import ExecuteMenuState
@@ -68,6 +71,8 @@ class Context:
         self.message_template_manager = MessageTemplateManager()
         self.test_sequence_manager = TestSequenceManager()
         self.test_message_manager = TestMessageManager()
+        self.subfield_layout_manager = SubfieldLayoutManager()
+        use_layouts(lambda: self.subfield_layout_manager.data)  # the layouts test messages can pick
         self.editing_manager: BaseManager | None = None
         self.editing_item_index: int | None = None
         self.active_work_in_progress: object | None = None
@@ -90,6 +95,8 @@ class Context:
             'CreateClientConnectionMenuState': CreateConnectionMenuState,
             'CreateKeyMenuState': CreateKeyMenuState,
             'CreatePrefixMenuState': CreatePrefixMenuState,
+            'CreateSubfieldLayoutState': CreateSubfieldLayoutState,
+            'SubfieldLayoutSettingsMenuState': SubfieldLayoutSettingsMenuState,
             'CreateSequenceMenuState': CreateSequenceMenuState,
             'CreateTestMessageState': CreateTestMessageState,
             'ExecuteMenuState': ExecuteMenuState,
@@ -288,6 +295,22 @@ class Context:
         if self.active_work_in_progress:
             return self._save_item(self.test_message_manager, self.active_work_in_progress, 'name')
 
+    def save_active_subfield_layout(self) -> str:
+        """Saves the layout; renamed, the test messages that use it follow the new name."""
+        if not self.active_work_in_progress:
+            return ""
+        new, note = self.active_work_in_progress, ""
+        old = self.editing_manager.data[self.editing_item_index] if self.editing_manager and self.editing_item_index is not None else None
+        if old and old.key != new.key:
+            users = layout_users(old, self.test_message_manager.data, self.message_template_manager.data)
+            if users and (old.network, old.de) == (new.network, new.de):
+                rename_layout_references(old, new.name, self.test_message_manager.data, self.message_template_manager.data)
+                self.test_message_manager.save()
+                note = f" {len(users)} test message{'' if len(users) == 1 else 's'} updated."
+            elif users:
+                note = f" {len(users)} test message{'' if len(users) == 1 else 's'} still use{'s' if len(users) == 1 else ''} it on {old.network} DE-{old.de}."
+        return self._save_item(self.subfield_layout_manager, new, 'key') + note
+
     def delete_active_test_message(self):
         if self.active_work_in_progress:
             self.test_message_manager.delete_item(self.active_work_in_progress.name, 'name')
@@ -309,8 +332,9 @@ class Context:
         self.test_sequence_manager.load()
         self.card_manager.load()
         self.test_message_manager.load()
+        self.subfield_layout_manager.load()
         managers = [self.bank_manager, self.connection_manager, self.key_manager, self.prefix_manager, self.message_template_manager,
-                    self.test_sequence_manager, self.card_manager, self.test_message_manager]
+                    self.test_sequence_manager, self.card_manager, self.test_message_manager, self.subfield_layout_manager]
         self.startup_notices = [f"{Path(m.file_path).name} could not be read; kept as {Path(m.set_aside_to).name}"
                                 for m in managers if m.set_aside_to]
 

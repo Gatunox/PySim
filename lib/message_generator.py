@@ -170,11 +170,30 @@ class MessageGenerator:
                 short = f"No subfield layout for DE-{de_num}"
                 full = f"DE-{de_num} is configured with SUBFIELDS, but no subfield layout was chosen for it."
                 raise MessageGenerationError(short, full, de_num)
-            return subfields.encode(layout, tcv.subfields, de_num)
+            return subfields.encode(layout, self._subfield_values(de_num, layout, tcv), de_num)
 
         short = f"Unsupported value type for DE-{de_num}"
         full = f"Value generation for type '{value_type.name}' on DE-{de_num} is not implemented in the MessageGenerator."
         raise MessageGenerationError(short, full)
+
+    def _subfield_values(self, de_num: int, layout, tcv: TestCaseValue) -> dict[str, str]:
+        """The subfield values to send: COPY ones from the same subfield of the request, RANDOM ones made now."""
+        values = {}
+        for sf_id, value in tcv.subfields.items():
+            kind = tcv.subfield_types.get(sf_id, "FIXED")
+            if kind == "COPY":
+                prev_element = self.previous_request_elements.get(de_num)
+                copied = subfields.decode(layout, prev_element.value, de_num).get(sf_id) if prev_element else None
+                if copied is None:
+                    raise MessageGenerationError(f"COPY failed for DE-{de_num} subfield {sf_id}",
+                                                 f"COPY failed: subfield {sf_id} of DE-{de_num} is copied from the request, but the request has no such subfield.", de_num)
+                values[sf_id] = copied
+            elif kind == "RANDOM":
+                length = layout.get_subfield(sf_id).length
+                values[sf_id] = str(random.randint(0, 10 ** length - 1)).zfill(length)
+            else:
+                values[sf_id] = value
+        return values
 
     @trace_calls
     def _get_calculated_value(self, de_num: int, stan: str) -> str:

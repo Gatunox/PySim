@@ -150,6 +150,8 @@ class SubfieldLayout:
     bitmap_bits: int = 0
     token_format: Any = None
     leading: List[SubfieldDef] = field(default_factory=list)
+    network: str = "ISO"  # the message format whose test messages can use it (Configure > Subfield Layouts)
+    de: int = 0           # the data element it splits
     def __post_init__(self):
         if not self.name: raise ValueError("Layout name cannot be empty.")
         if self.layout_type not in SUBFIELD_LAYOUT_TYPES:
@@ -172,7 +174,8 @@ class SubfieldLayout:
     def get_subfield(self, sf_id: str) -> 'SubfieldDef | None':
         return next((sf for sf in self.all_subfields if sf.id == sf_id), None)
     def to_dict(self) -> Dict[str, Any]:
-        d = {"name": self.name, "type": self.layout_type, "subfields": [sf.to_dict() for sf in self.subfields]}
+        d = {"name": self.name, "network": self.network, "de": self.de, "type": self.layout_type,
+             "subfields": [sf.to_dict() for sf in self.subfields]}
         if self.leading: d["leading"] = [sf.to_dict() for sf in self.leading]
         if self.layout_type == "bitmap": d["bitmap_bits"] = self.bitmap_bits
         if self.layout_type == "token": d["token_format"] = self.token_format
@@ -186,7 +189,13 @@ class SubfieldLayout:
             bitmap_bits=data.get("bitmap_bits", 0),
             token_format=data.get("token_format"),
             leading=[SubfieldDef.from_dict(sf) for sf in data.get("leading", [])],
+            network=data.get("network", "ISO"),
+            de=int(data.get("de", 0)),
         )
+    @property
+    def key(self) -> tuple:
+        """What makes a layout unique: its network, DE and name."""
+        return (self.network, self.de, self.name)
 
 @dataclass
 class TestCaseValue:
@@ -195,11 +204,13 @@ class TestCaseValue:
     value: str = ""
     subfields: Dict[str, str] = field(default_factory=dict)  # only used by SUBFIELDS
     layout: str = ""  # SubfieldLayout name, only used by SUBFIELDS
+    subfield_types: Dict[str, str] = field(default_factory=dict)  # SUBFIELDS: id -> content (COPY, RANDOM, ZEROS...); FIXED if absent
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
         d['value_type'] = self.value_type.name
         if not self.subfields: del d['subfields']
         if not self.layout: del d['layout']
+        if not self.subfield_types: del d['subfield_types']
         return d
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'TestCaseValue':

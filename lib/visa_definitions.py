@@ -15,12 +15,5 @@ comes from ISO (see lib/definitions.py). Examples:
         62: [TestCaseValueType.FIXED, TestCaseValueType.COPY, TestCaseValueType.SUBFIELDS],
     }
 
-    # Subfield layouts: added to ISO's for that DE, or replacing one with the same name
-    subfield_layouts = {
-        62: {
-            "VISA DE62 example": {"type": "bitmap", "bitmap_bits": 64, "subfields": [
-                [ "1",  "Authorization characteristics indicator", "an", "fixed", 1 ],
-            ]},
-        },
-    }
+Subfield layouts are not declared here: they are made per network in Configure > Subfield Layouts.
 """

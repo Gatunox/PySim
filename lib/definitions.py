@@ -6,18 +6,26 @@ using the same names as iso_definitions:
 
 - a table (dict) is merged key by key: a DE, code or entry the network declares replaces ISO's,
   everything else comes from ISO;
-- a table of tables is merged one level deeper: subfield_layouts per DE and then per layout name
-  (a network adds a layout to a DE or replaces one of ISO's), iso_data_procesing_codes per code;
+- a table of tables is merged one level deeper (iso_data_procesing_codes per code);
 - anything else (a list, a string) replaces ISO's value whole.
 """
 
 from functools import cache
 
-from core.models import SubfieldDef, SubfieldLayout
+from core.models import SubfieldLayout, TestCaseValueType
 from .fill import fill_types
 from . import iso_definitions, visa_definitions, mds_definitions, bnet_definitions
 
 NETWORK_MODULES = {"VISA": visa_definitions, "MDS": mds_definitions, "BNET": bnet_definitions}
+NETWORKS = ["ISO", *NETWORK_MODULES]
+
+_layouts = lambda: []  # the subfield layouts there are; the app sets it to those of data/subfield_layouts.json
+
+
+def use_layouts(source):
+    """Where the subfield layouts come from: a function that returns them all (core/Context.py)."""
+    global _layouts
+    _layouts = source
 
 
 class Definitions:
@@ -58,27 +66,17 @@ class Definitions:
         """The contents a DE allows: its own list, plus the fills its data type takes (lib/fill.py)."""
         element = self.element(de_num)
         fills = fill_types(de_num, element[1]) if element else []
-        return self.iso_element_value_type_permissions.get(de_num, self.DEFAULT_VALUE_TYPE_PERMISSIONS) + fills
+        allowed = self.iso_element_value_type_permissions.get(de_num, self.DEFAULT_VALUE_TYPE_PERMISSIONS)
+        if self.layouts(de_num) and TestCaseValueType.SUBFIELDS not in allowed:  # a DE with layouts can be built from them
+            allowed = allowed + [TestCaseValueType.SUBFIELDS]
+        return allowed + fills
 
     def layouts(self, de_num: int) -> list[SubfieldLayout]:
-        """The subfield layouts a DE can use, in the order they are declared."""
-        return [_layout(name, spec) for name, spec in self.subfield_layouts.get(de_num, {}).items()]
+        """This network's subfield layouts for a DE, by name."""
+        return sorted((l for l in _layouts() if l.network == self.name and l.de == de_num), key=lambda l: l.name)
 
     def layout(self, de_num: int, name: str) -> SubfieldLayout | None:
-        spec = self.subfield_layouts.get(de_num, {}).get(name)
-        return _layout(name, spec) if spec else None
-
-
-def _layout(name: str, spec: dict) -> SubfieldLayout:
-    """Builds a SubfieldLayout from its entry in a definitions module."""
-    return SubfieldLayout(
-        name=name,
-        layout_type=spec["type"],
-        subfields=[SubfieldDef(*sf) for sf in spec["subfields"]],
-        bitmap_bits=spec.get("bitmap_bits", 0),
-        token_format=spec.get("token_format"),
-        leading=[SubfieldDef(*sf) for sf in spec.get("leading", [])],
-    )
+        return next((l for l in self.layouts(de_num) if l.name == name), None)
 
 
 def get_definitions(format_name: str = "ISO") -> Definitions:

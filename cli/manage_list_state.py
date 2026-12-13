@@ -8,12 +8,13 @@ from .ui import ui
 
 class ManageListState(State):
     """The list of the items of one kind (banks, prefixes...) with the actions on them:
-    /New, /Modify <n>, /Delete <n>; a number alone modifies that item."""
+    /New, /Modify <n>, /Delete <n> (and /Copy <n> where can_copy); a number alone modifies that item."""
 
     noun = "item"           # as the screen says it: "bank"
     plural = "items"
     breadcrumb = "Items"
     title = "Manage Items"
+    can_copy = False
 
     def __init__(self):
         self.page = 0
@@ -27,6 +28,7 @@ class ManageListState(State):
     def label(self, context, item) -> str: raise NotImplementedError
     def start_new(self, context): raise NotImplementedError
     def start_modify(self, context, item): raise NotImplementedError  # the editor's state, or None to stay on the list
+    def start_copy(self, context, item): raise NotImplementedError    # only where can_copy
     def delete_lines(self, context, item) -> list[str]: return [f"  You are about to delete the {self.noun} '{self.label(context, item)}'."]
     def delete_warning(self, context, item) -> str: return "WARNING: This action cannot be undone."
     def delete(self, context, item): raise NotImplementedError
@@ -40,7 +42,7 @@ class ManageListState(State):
             start = self.page * per_page
             body = [f"  {i+1}. {self.label(context, item)}"[:ui.columns] for i, item in enumerate(items[start:start + per_page], start=start)]
             draw_screen(context, body or [f"  No {self.plural} have been configured yet."], title=self.title,
-                        hint="Actions: /New /Modify /Delete" if items else "Actions: /New", message=self.error,
+                        hint=(f"Actions: /New /Modify {'/Copy ' if self.can_copy else ''}/Delete" if items else "Actions: /New"), message=self.error,
                         commands=[page_nav(self.page, pages), "[B]ack"], page_info="Menu")
             choice = input("Enter a number to modify, an action, or command: " if items else "Enter an action or command: ").strip().lower()
             self.error = ""
@@ -54,6 +56,10 @@ class ManageListState(State):
             elif choice.isdigit() or (words and words[0] in ('/m', '/modify')):
                 if (item := self._pick(items, choice if choice.isdigit() else " ".join(words[1:]), "modify")) is not None:
                     if (next_state := self.start_modify(context, item)) is not None: return next_state
+            elif self.can_copy and words and words[0] in ('/c', '/copy'):
+                if (item := self._pick(items, " ".join(words[1:]), "copy")) is not None:
+                    context.editing_manager = None
+                    return self.start_copy(context, item)
             elif words and words[0] in ('/d', '/delete'):
                 if (item := self._pick(items, " ".join(words[1:]), "delete")) is not None:
                     context.add_breadcrumbs_menu(self.label(context, item))  # the path names the item

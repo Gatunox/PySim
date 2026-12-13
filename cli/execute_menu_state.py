@@ -427,7 +427,7 @@ class ExecuteMenuState(State):
         else:
             response_msg = self._format_for(context, test_messages[j]).unpack(received_bytes)
             expected = MessageGenerator.generate_response(context, test_messages[j], request_msg)
-            status, detail = validate_message(expected, response_msg, test_messages[j])
+            status, detail = validate_message(expected, response_msg, test_messages[j], layouts)
             self.step_messages[j] = (response_msg, expected, test_messages[j], layouts)
         self.step_statuses[j] = f"Received - {status}"
         log_transaction(self.active_sequence.name, request_msg, response_msg, status, self.execution_role, detail, layouts)
@@ -450,7 +450,7 @@ class ExecuteMenuState(State):
         request_msg = self._format_for(context, request_tm).unpack(request_bytes)
         stan_element = request_msg.elements.get(11)
         expected = MessageGenerator.generate_expected(context, request_tm, stan_element.value if stan_element else "000000")
-        status, detail = validate_message(expected, request_msg, request_tm)
+        status, detail = validate_message(expected, request_msg, request_tm, layouts)
         self.step_statuses[i] = f"Received - {status}"; self.step_messages[i] = (request_msg, expected, request_tm, layouts)
         if j is None:
             log_transaction(self.active_sequence.name, request_msg, None, status, self.execution_role, detail, layouts)

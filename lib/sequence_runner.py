@@ -3,6 +3,8 @@
 import re
 from core.models import TestMessage, TestCaseValueType
 from .iso_message import ISOMessage
+from .exceptions import MessageGenerationError
+from . import subfields
 
 # Value types whose expected value is known in advance; other types (CALCULATED, RANDOM) are only checked for presence.
 COMPARED_VALUE_TYPES = {TestCaseValueType.FIXED, TestCaseValueType.FROM_CARD, TestCaseValueType.COPY,
@@ -105,13 +107,26 @@ def is_compared(de_num: int, test_message: TestMessage) -> bool:
     return de_num == 11 or (tcv is not None and tcv.value_type in COMPARED_VALUE_TYPES)
 
 
-def mismatched_elements(expected: ISOMessage, received: ISOMessage, test_message: TestMessage) -> list[int]:
-    """The compared data elements present in both messages whose values differ."""
+def mismatched_elements(expected: ISOMessage, received: ISOMessage, test_message: TestMessage, layouts: dict = None) -> list[int]:
+    """The compared data elements present in both messages whose values differ. With the subfield layouts,
+    a RANDOM subfield only has to be there."""
     return [de_num for de_num in sorted((set(expected.elements) & set(received.elements)) - {1})
-            if is_compared(de_num, test_message) and received.elements[de_num].value != expected.elements[de_num].value]
+            if is_compared(de_num, test_message) and _differs(received.elements[de_num].value, expected.elements[de_num].value,
+                                                              test_message.element_values.get(de_num), (layouts or {}).get(de_num))]
 
 
-def validate_message(expected: ISOMessage, received: ISOMessage, test_message: TestMessage) -> tuple[str, str]:
+def _differs(received: str, expected: str, tcv, layout) -> bool:
+    random_ids = {i for i, kind in tcv.subfield_types.items() if kind == "RANDOM"} if tcv and layout else set()
+    if not random_ids:
+        return received != expected
+    try:
+        got, want = subfields.decode(layout, received), subfields.decode(layout, expected)
+    except MessageGenerationError:
+        return True
+    return not random_ids <= got.keys() or {k: v for k, v in got.items() if k not in random_ids} != {k: v for k, v in want.items() if k not in random_ids}
+
+
+def validate_message(expected: ISOMessage, received: ISOMessage, test_message: TestMessage, layouts: dict = None) -> tuple[str, str]:
     """Compares a received message with the one its test message describes.
 
     Returns (status, detail): "Fail" for a different MTI or value, "Warning" for missing or extra
@@ -122,7 +137,7 @@ def validate_message(expected: ISOMessage, received: ISOMessage, test_message: T
         mismatched.append(f"MTI {received.mti}, expected {expected.mti}")
     expected_keys = set(expected.elements) - {1}
     received_keys = set(received.elements) - {1}
-    mismatched += [f"DE-{de_num}" for de_num in mismatched_elements(expected, received, test_message)]
+    mismatched += [f"DE-{de_num}" for de_num in mismatched_elements(expected, received, test_message, layouts)]
     missing = sorted(expected_keys - received_keys)
     extra = sorted(received_keys - expected_keys)
 

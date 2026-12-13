@@ -1,6 +1,7 @@
-"""Who uses a template, a card or a test message, and keeping those references when one is renamed.
+"""Who uses a template, a card, a test message or a subfield layout, and keeping those references when one is renamed.
 
-Test messages name their template and their card; sequences name their test messages as steps.
+Test messages name their template and their card, and the subfield layout of each SUBFIELDS DE;
+sequences name their test messages as steps.
 """
 
 
@@ -43,3 +44,25 @@ def used_by_lines(users: list[str], what: str, room: int) -> list[str]:
     if len(names) > room - 1:
         names = names[:max(room - 2, 0)] + [f"    ... and {len(users) - max(room - 2, 0)} more"]
     return lines + names
+
+
+def _layout_values(layout, test_messages: list, templates: list):
+    """(test message, its DE value) for each test message whose DE is built with `layout` (same network, DE and name)."""
+    formats = {t.name: (t.message_format or "ISO").upper() for t in templates}
+    for t in test_messages:
+        tcv = t.element_values.get(layout.de)
+        if tcv and tcv.layout == layout.name and formats.get(t.template_name) == layout.network:
+            yield t, tcv
+
+
+def layout_users(layout, test_messages: list, templates: list) -> list[str]:
+    """The test messages that build a DE with the subfield layout."""
+    return sorted(t.name for t, _ in _layout_values(layout, test_messages, templates))
+
+
+def rename_layout_references(layout, new_name: str, test_messages: list, templates: list) -> int:
+    """Points the test messages that use `layout` to `new_name`; returns how many changed."""
+    values = [tcv for _, tcv in _layout_values(layout, test_messages, templates)]
+    for tcv in values:
+        tcv.layout = new_name
+    return len(values)

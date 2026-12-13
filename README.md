@@ -113,6 +113,7 @@ What each item needs first:
 Bank ---------> Prefixes (BINs), Keys (ZPKs)       (by the bank's FIID)
 Template -----> Test message ---> Sequence
 Card ---------^                                    (optional: fills DE-2, 14, 35... and DE-52, 55)
+Subfield layout ^                                  (optional: for DEs built from subfields)
 ```
 
 The repository already has one of each, so you can copy an existing item with `/copy` and change it instead of starting from scratch.
@@ -181,7 +182,7 @@ In each DE's screen, `/Content` chooses where the value comes from. A DE only of
 | `INCREMENT` | the request's value plus one | |
 | `RANDOM` | a random number of the DE's length | 37 |
 | `CARD` | from the card picked for DE-2 | 2, 14, 35, 40, 45, 36 |
-| `SUBFIELDS` | built from subfields; DE-48, DE-63 and DE-126 only | 48, 63, 126 |
+| `SUBFIELDS` | built from subfields, with one of the DE's layouts (section 8) | 48, 63, 126 |
 | `ZEROS` | all zeros (`000000`) | 4, 37, 41 |
 | `BLANKS` | all spaces | 41, 43 |
 | `SEQUENCE` | `1234567890...` in numeric DEs, `ABCDEF...` in the rest | 4, 37, 43 |
@@ -189,7 +190,7 @@ In each DE's screen, `/Content` chooses where the value comes from. A DE only of
 - **CARD:** choosing a card for DE-2 (`/Select`) fills every card DE the template has. If the template has DE-55 and the card is a chip card, DE-55 is set to `CALCULATED`, and if it has DE-52 and the card has a PIN, so is DE-52.
 - **DE-52 (PIN block):** `CALCULATED` puts the card's PIN in an ISO format 0 PIN block, encrypted under a ZPK. The ZPK is found from the PAN: the prefix with the longest BIN the PAN starts with gives the FIID, and that FIID's last ZPK added in Keys is used. A card without a PIN, or a PAN with no BIN or ZPK, stops the step with an error that says which one is missing. As `FIXED`, DE-52 takes 16 hex digits.
 - **ZEROS, BLANKS, SEQUENCE:** they fill the DE's whole length, and a variable DE up to its maximum. A DE only offers the ones its type takes: numeric DEs take no blanks, and DE-35 (track 2) takes none. They are not offered for the bitmap, DE-52 or DE-55.
-- **SUBFIELDS:** `/Layout` picks one of the layouts declared for that DE in the network's definitions, then `/Subfields` (or `/sf`) fills each subfield.
+- **SUBFIELDS:** `/Layout` picks one of the layouts made for that DE and network in **8. Subfield Layouts**, then `/Subfields` (or `/sf`) lists the subfields. A number opens a subfield, like a DE: type its value, or `/Content` picks `FIXED`, `COPY` (in a response, the same subfield of the request), `RANDOM` (numeric subfields), `ZEROS`, `BLANKS` or `SEQUENCE`, as its data type allows. `/Clear` empties it, and only the subfields with a value travel. In a response, a `RANDOM` subfield is only checked to be there.
 
 For a **response** test message, the values are what you expect to receive. When a sequence runs, `FIXED`, `CARD`, `COPY`, `INCREMENT`, `SUBFIELDS`, `ZEROS`, `BLANKS` and `SEQUENCE` values are compared one by one. `CALCULATED` and `RANDOM` values are only checked to be there.
 
@@ -224,6 +225,22 @@ PySim pairs the steps by their MTI, and each step shows `←` when PySim sends i
 A response must carry its request's STAN (DE-11), so DE-11 is always compared.
 
 **Finding sequences by tags.** With many sequences, `/tags` on the groups screen asks for tags, separated by commas, and lists the sequences whose test messages carry **all** of them, by full name. For example, `COMPRA, EMV` lists only the sequences that have both. The tags can come from different steps of the sequence. From the list you can view a sequence and modify it, or `/tags` again for a new search. A sequence's tags appear when you view it.
+
+### 8. Subfield layouts
+
+**8. Subfield Layouts** says how a DE is split into subfields. Each layout belongs to one network and one DE: a VISA test message only offers the VISA layouts of that DE. `/new` makes one in five steps, and `/copy` starts from another one, of any network, to make it for another network:
+
+1. **Network:** `ISO`, `VISA`, `MDS` or `BNET`.
+2. **Data element:** the DE it splits, for example `48`. A DE with layouts offers `SUBFIELDS`.
+3. **Name:** unique for that network and DE.
+4. **Type:**
+   - `positional`: the subfields one after another, in order.
+   - `bitmap`: a hex bitmap of 8 to 64 bits, then only the subfields whose bit is set. The ids are bit numbers.
+   - `token` (BASE24): a `& ` header, then `! ` + id(2) + length(5) + ` ` + data per token.
+   - `token` (custom): prefix + id + length + separator + data; you set the prefix, the id length, the length digits and the separator.
+5. **Subfields:** `/add` opens a subfield's form: id, name, data type, length type (`fixed`, `.`, `..`, `...`) and length; in a bitmap or token layout, **Leading** makes it travel first, by position, before the bitmap or the tokens (Mastercard's transaction category code in DE-48). A number modifies a subfield, `/delete <n>` removes it and `/up <n>` moves it up.
+
+Renaming a layout updates the test messages that use it. Deleting one lists them first.
 
 ### Connections
 
@@ -297,7 +314,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
   - `RANDOM`: a random value.
   - `ZEROS`, `BLANKS`, `SEQUENCE`: all zeros, all spaces, or `1234567890...` / `ABCDEF...`, the DE's whole length.
   - From a card: PAN, track 2, expiry and so on.
-  - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
+  - `SUBFIELDS`: pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens, made in Configure) and set each subfield like a DE.
 - **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and both test messages and sequences can be filtered by them.
 - **Colors.** Tags show in blue; step statuses in gray (Pending, Skipped, Not run), cyan (Sent, Waiting), yellow (Cancelled) or red (Failed), and their results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); error messages in red and notices (`DE-7 added.`, `Bank saved.`) in green, on the screen itself, or on the next one when a screen closes; screen titles in bold cyan; option numbers (`1.`), commands (`[B]ack`, `[N]ext Step`) and `/actions` in yellow; the step arrows `←` (sent) and `→` (received) in bold green, and step names in Execute in bold white. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
 - **Test sequences** chain test messages into request/response exchanges:
@@ -310,7 +327,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
   - Visa CVN 10 and 18/22;
   - M/Chip CVN 10, 11, 14 and 15.
 - **Crypto.** DES/3DES is written in the project: PIN block format 0, KCV, ARQC.
-- **Definitions per network.** `lib/iso_definitions.py` defines every DE, its allowed contents, validations, code tables and subfield layouts. `lib/visa_definitions.py`, `lib/mds_definitions.py` and `lib/bnet_definitions.py` declare only what differs for that network; everything else comes from ISO.
+- **Definitions per network.** `lib/iso_definitions.py` defines every DE, its allowed contents, validations and code tables. `lib/visa_definitions.py`, `lib/mds_definitions.py` and `lib/bnet_definitions.py` declare only what differs for that network; everything else comes from ISO.
 - **Logs.** Every exchange is logged side by side, request and response, with subfields broken out.
 
 <br>
@@ -320,7 +337,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
 | Option | What it does |
 |---|---|
 | 1. Execute Tests | Pick a sequence, see its steps, choose the timeout, then run it with `/run`, or `/run <n>` to repeat it up to 10 times; `/all` runs a whole group, sub-group or tag search |
-| 2. Configure Messages/Tests | Banks, prefixes (BINs), keys (ZPKs), cards, message templates, test messages and test sequences |
+| 2. Configure Messages/Tests | Banks, prefixes (BINs), keys (ZPKs), cards, message templates, test messages, test sequences and subfield layouts |
 | 3. Connections | Connect as a client to a host, or listen as a server; add your own hosts under Configure |
 | 4. Settings | Screen size (16–50 rows, 80–200 columns), STAN, timeout, log level, card data masking |
 
@@ -347,7 +364,7 @@ It reads and writes messages with PySim's own `ISO` definitions (`lib/iso_defini
 | `cli/` | The screens, one state per menu; `cli/State.py` draws the frame every screen shares |
 | `core/` | Application context, data models, data managers, network |
 | `lib/` | Message building, validation, subfields, EMV, DES, logging |
-| `lib/*_definitions.py` | Field definitions and subfield layouts: ISO, plus the VISA, MDS and BNET overrides |
+| `lib/*_definitions.py` | Field definitions: ISO, plus the VISA, MDS and BNET overrides |
 | `lib/formats/` | Wire formats (`ISO`, `MDS`, `BNET`, `VISA`) |
 | `data/` | Configuration and test data as JSON (the keys and cards are test values); `stan.json` and `config.json` are local to each install and created when missing |
 | `tests/` | Unit tests |
