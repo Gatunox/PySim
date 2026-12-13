@@ -41,13 +41,8 @@ class CreateMessageTemplateState(State):
         # the correct starting data (blank for new, copied for copy, original for modify).
         self.temp_data = context.active_work_in_progress.to_dict()
 
-        # Set the correct starting page based on the operation.
-        # New operations start at the beginning (page 0).
-        # Modify and Copy operations start at the name screen (page 1).
-        if self.is_editing or self.temp_data.get('name'):
-            self.page = 1
-        else:
-            self.page = 0
+        self.page = 0  # new, modify and copy all start at the format, which N keeps
+        self.original_format = self.temp_data['message_format'] if self.is_editing else None
 
         copy_source, self.copy_source = self.copy_source, ""
         breadcrumb = "Modify Template" if self.is_editing else "Copy Template" if copy_source else "Create Template"
@@ -68,7 +63,7 @@ class CreateMessageTemplateState(State):
                 if exit_signal == 'back': request_to_exit = True
                 elif exit_signal == 'save_and_back':
                     context.active_work_in_progress = MessageTemplate.from_dict(self.temp_data)
-                    context.notice = "Template saved." + context.save_active_template()
+                    context.notice = "Template saved." + context.save_active_template() + self._format_note(context)
                     request_to_exit = True
                 elif exit_signal == 'discard_and_back':
                     context.notice = "Changes discarded."
@@ -77,15 +72,27 @@ class CreateMessageTemplateState(State):
         finally:
             context.discard_active_work()
         
+    def _format_note(self, context) -> str:
+        """After a format change: the test messages on the template now use the new format's DEs and layouts."""
+        if not self.original_format or self.original_format == self.temp_data['message_format']:
+            return ""
+        users = [t for t in context.test_message_manager.data if t.template_name == self.temp_data['name']]
+        if not users:
+            return ""
+        return (f" Its {len(users)} test message{'' if len(users) == 1 else 's'} now use{'s' if len(users) == 1 else ''} "
+                f"{self.temp_data['message_format']}'s DEs and subfield layouts.")
+
     @trace_calls
     def _page_get_format(self, context):
         title = "Step 1 of 4: Select Message Format"
         formats = { "1": (TestCaseMessageFormat.ISO, True), "2": (TestCaseMessageFormat.MDS, True), "3": (TestCaseMessageFormat.BNET, True), "4": (TestCaseMessageFormat.VISA, True) }
-        body = [f"  {k}. {fmt.name}{'' if impl else ' (Not Implemented)'}" for k, (fmt, impl) in formats.items()]
-        commands = ["[B]ack (Cancel)"]; page_info = "Select Format"; prompt = "Enter choice or command: "
+        body = [f"  Current: {self.temp_data['message_format']}", ""]
+        body += [f"  {k}. {fmt.name}{'' if impl else ' (Not Implemented)'}" for k, (fmt, impl) in formats.items()]
+        commands = ["[N]ext Step", "[B]ack (Cancel)"]; page_info = "Select Format"; prompt = "Enter choice or command: "
         choice = self._render_screen(context, title, body, commands, page_info, prompt).lower()
         self.error = ""
         if choice == 'b': return 'discard_and_back'
+        if choice == 'n': self.page += 1; return None  # keeps the current format
         selected_format, implemented = formats.get(choice, (None, False))
         if not selected_format: self.error = "Invalid choice."; return None
         if not implemented: self.error = "This format is not yet implemented."; return None
@@ -95,10 +102,7 @@ class CreateMessageTemplateState(State):
     @trace_calls
     def _page_get_name(self, context):
         title = f"Step 2 of 4: Enter Template Name"; body = [f"  Unique Message Name: {self.temp_data['name']}"]
-        nav_cmds = ["[P]rev Step", "[N]ext Step"];
-        # Cannot go back from name if it's an edit or a copy
-        if self.is_editing or context.active_work_in_progress.name:
-             nav_cmds.remove("[P]rev Step")
+        nav_cmds = ["[P]rev Step", "[N]ext Step"]
 
         commands = [" | ".join(nav_cmds), "[B]ack (Cancel)"]; page_info = "Field Entry"; prompt = "Enter value or command: "
         choice = self._render_screen(context, title, body, commands, page_info, prompt)
@@ -106,7 +110,7 @@ class CreateMessageTemplateState(State):
 
         self.error = ""
         if choice_lower == 'b': return 'discard_and_back'
-        if choice_lower == 'p' and not self.is_editing and not context.active_work_in_progress.name: self.page -= 1; return None
+        if choice_lower == 'p': self.page -= 1; return None
         
         value = choice if choice_lower not in ['p', 'n', 'b'] else self.temp_data['name']
         if not value.strip(): self.error = "Template name cannot be empty."; return None

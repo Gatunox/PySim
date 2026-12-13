@@ -7,6 +7,7 @@ from .ui import ui
 from core.models import MessageTemplate
 from lib.log import get_logger, trace_calls
 from lib.references import template_users, used_by_lines
+from lib.definitions import NETWORKS
 
 logger = get_logger(__name__)
 
@@ -17,6 +18,7 @@ class ConfigureTemplateMessageMenuState(State):
     @trace_calls
     def __init__(self, select_mode=False):
         self.select_mode = select_mode
+        self.format_filter = ""  # only templates of this format are listed; kept while you edit them
         self._reset_state()
 
     def _reset_state(self):
@@ -101,32 +103,47 @@ class ConfigureTemplateMessageMenuState(State):
 
     def _start_modify(self, context, template: MessageTemplate, index: int):
         context.editing_manager = context.message_template_manager
-        context.editing_item_index = index
+        context.editing_item_index = context.message_template_manager.data.index(template)  # in the whole list, not the one shown
         context.active_work_in_progress = copy.deepcopy(template)
         return context.get_state('CreateMessageTemplateState')
+
+    def _ask_format_filter(self, context):
+        """Sets the format the list is filtered by; an empty line shows every template again."""
+        counts = [(name, sum(t.message_format == name for t in context.message_template_manager.data)) for name in NETWORKS]
+        body = [f"  Current: {self.format_filter or 'All formats'}", ""]
+        body += [f"    {i}. {name:<5} ({count} template{'' if count == 1 else 's'})" for i, (name, count) in enumerate(counts, start=1)]
+        while True:
+            choice = self._render_screen(context, "Filter Message Templates by Format", body, ["[B]ack"], "Filter by Format",
+                                         "Enter a number (Enter shows all): ").strip().lower()
+            if choice == "b": return
+            if choice == "": self.format_filter = ""; break
+            if choice.isdigit() and 1 <= int(choice) <= len(NETWORKS): self.format_filter = NETWORKS[int(choice) - 1]; break
+            self.error = f"Enter a number from 1 to {len(NETWORKS)}."
+        self.error = ""
+        self.template_list_page = 0
 
     @trace_calls
     def handle_input(self, context):
         logger.debug("handle_input for ConfigureTemplateMessageMenuState")
-        context.add_breadcrumbs_menu("Messages")
+        context.add_breadcrumbs_menu("Message Templates")
         context.add_previous_state(self)
         self._reset_state()
 
         while True:
-            templates = context.message_template_manager.data
-            
-            title = "Manage Message Templates"
+            templates = [t for t in context.message_template_manager.data if not self.format_filter or t.message_format == self.format_filter]
+
+            title = f"Manage Message Templates - {self.format_filter}" if self.format_filter else "Manage Message Templates"
             total_pages = math.ceil(len(templates) / ui.page_size(10)) or 1
             start_index = self.template_list_page * ui.page_size(10)
             templates_on_page = templates[start_index : start_index + ui.page_size(10)]
             
             body_content = []
             if not templates:
-                body_content.append("\n No templates exist.")
-                action_hint = "Actions: /New"
+                body_content.append(f"  No {self.format_filter} templates." if self.format_filter else "\n No templates exist.")
+                action_hint = "Actions: /New /Format" if context.message_template_manager.data else "Actions: /New"
             else:
                 body_content.extend([f"  {i+1}. {t.message_format} - {t.mti} - {t.name}" for i, t in enumerate(templates_on_page, start=start_index)])
-                action_hint = "Actions: /New /Modify /Copy /Delete"
+                action_hint = "Actions: /New /Modify /Copy /Delete /Format"
 
             pagination_text = f"Page {self.template_list_page + 1}/{total_pages}" if total_pages > 1 else ""
             commands = ["< >" if total_pages > 1 else None, "[B]ack"]
@@ -148,7 +165,9 @@ class ConfigureTemplateMessageMenuState(State):
 
             if choice.startswith('/'):
                 command = choice[1:]
-                if command in ['n', 'new']:
+                if command in ['f', 'format']:
+                    self._ask_format_filter(context)
+                elif command in ['n', 'new']:
                     context.editing_manager = None
                     context.active_work_in_progress = MessageTemplate(name="", mti="", message_format="ISO", required_elements=[])
                     return context.get_state('CreateMessageTemplateState')

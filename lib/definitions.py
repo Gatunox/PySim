@@ -16,8 +16,8 @@ from core.models import SubfieldLayout, TestCaseValueType
 from .fill import fill_types
 from . import iso_definitions, visa_definitions, mds_definitions, bnet_definitions
 
-NETWORK_MODULES = {"VISA": visa_definitions, "MDS": mds_definitions, "BNET": bnet_definitions}
-NETWORKS = ["ISO", *NETWORK_MODULES]
+NETWORK_MODULES = {"MDS": mds_definitions, "BNET": bnet_definitions, "VISA": visa_definitions}
+NETWORKS = ["ISO", *NETWORK_MODULES]  # in the order the screens list them, as the template format step does
 
 _layouts = lambda: []  # the subfield layouts there are; the app sets it to those of data/subfield_layouts.json
 

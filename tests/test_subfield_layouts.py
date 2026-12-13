@@ -104,7 +104,7 @@ class TestLayoutEditor(unittest.TestCase):
             return CreateSubfieldLayoutState().handle_input(self.context)
 
     def test_new_token_layout(self, _):
-        self.run_editor("3", "48", "MDS DE48", "4", "", "2", "2", "",  # MDS, DE-48, custom tokens: id 2, length 2
+        self.run_editor("2", "48", "MDS DE48", "4", "", "2", "2", "",  # MDS, DE-48, custom tokens: id 2, length 2
                         "/add", "1", "TCC", "2", "Category", "d",      # a 3-character id is refused for a token...
                         "6", "d",                                      # ...not for a leading subfield
                         "/add", "1", "42", "3", "ans", "4", "..", "5", "99", "d",
@@ -117,7 +117,7 @@ class TestLayoutEditor(unittest.TestCase):
 
     def test_copy_for_another_network(self, _):
         self.context.active_work_in_progress = POSITIONAL
-        self.run_editor("2", "n", "n", "n", "d", "y")  # VISA; DE, name and type kept
+        self.run_editor("4", "n", "n", "n", "d", "y")  # VISA; DE, name and type kept
         copy = self.context.saved[0]
         self.assertEqual(copy.key, ("VISA", 48, "pos copy"))
         self.assertEqual(copy.subfields, POSITIONAL.subfields)

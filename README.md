@@ -166,6 +166,8 @@ A template says **what** a message carries. **5. Message Templates -> `/new`** h
 
 The bitmap is worked out from the DEs, so you never enter it.
 
+`/modify` and `/copy` go through the same four steps, starting from the template: `N` keeps each value, so a copy can be made for another format. When a template's format changes, its test messages use the new format's DEs and subfield layouts. `/format` lists only the templates of one format; Enter on an empty line shows them all again.
+
 ### 6. Test messages
 
 A test message says **how each DE of a template is filled**. **6. Test Messages -> `/new`** has three steps:
@@ -238,7 +240,7 @@ A response must carry its request's STAN (DE-11), so DE-11 is always compared.
 
 **8. Subfield Layouts** says how a DE is split into subfields. Each layout belongs to one network and one DE: a VISA test message only offers the VISA layouts of that DE. `/new` makes one in five steps, and `/copy` starts from another one, of any network, to make it for another network:
 
-1. **Network:** `ISO`, `VISA`, `MDS` or `BNET`.
+1. **Network:** `ISO`, `MDS`, `BNET` or `VISA`.
 2. **Data element:** the DE it splits, for example `48`. A DE with layouts offers `SUBFIELDS`.
 3. **Name:** unique for that network and DE.
 4. **Type:**
