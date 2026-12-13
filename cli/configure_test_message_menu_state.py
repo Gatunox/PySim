@@ -2,6 +2,7 @@ import math
 import copy
 from .State import State, draw_screen
 from .ui import ui
+from .create_test_message_state import CreateTestMessageState
 from core.models import TestMessage
 from core.types import TestCaseValueType
 from lib.log import get_logger, trace_calls
@@ -79,7 +80,7 @@ class ConfigureTestMessageMenuState(State):
         for de_num in sorted(test_message.element_values.keys()):
             tcv = test_message.element_values[de_num]
             value_type = "CARD " if tcv.value_type.name == "FROM_CARD" else tcv.value_type.name
-            value_display = tcv.value if tcv.value else "Not Set"
+            value_display = CreateTestMessageState._value_display(tcv)  # subfields as id=value pairs
             de_name = get_definitions(template.message_format if template else "ISO").iso_data_element_definitions.get(de_num, ["Unknown"])[0]
             de_name_padded = de_name.ljust(30, " ") if len(de_name) <= 30 else de_name[:27] + "..."
             padding = "  " if de_num < 10 else " " if de_num < 100 else ""

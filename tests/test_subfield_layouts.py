@@ -128,6 +128,17 @@ class TestLayoutEditor(unittest.TestCase):
         self.assertEqual(self.context.saved, [])
 
 
+@mock.patch.object(importlib.import_module("cli.configure_test_message_menu_state"), "draw_screen")
+class TestViewShowsSubfields(unittest.TestCase):
+    def test_the_view_lists_each_subfield(self, screen):
+        from cli.configure_test_message_menu_state import ConfigureTestMessageMenuState
+        message = TestMessage("m", "t", element_values={48: subfields_value({"01": "", "02": "", "03": "X"}, {"01": "RANDOM", "02": "COPY"})})
+        context = SimpleNamespace(message_template_manager=SimpleNamespace(data=[]))
+        with mock.patch("builtins.input", side_effect=["b"]):
+            ConfigureTestMessageMenuState()._page_view_test_message(context, message)
+        self.assertIn("SUBFIELDS [01=RANDOM 02=COPY 03=X]", str(screen.call_args))
+
+
 class TestLayoutReferences(unittest.TestCase):
     def test_users_and_renames_follow_network_and_de(self):
         templates = [MessageTemplate("iso", "0200", "ISO", [48]), MessageTemplate("visa", "0200", "VISA", [48])]
