@@ -15,7 +15,7 @@ from lib.message_generator import MessageGenerator
 from lib.transaction_logger import log_transaction
 from lib.iso_message import ISOMessage
 from lib.formats import get_format
-from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, sequence_result, is_reply, is_awaited_request, APPROVE, WILDCARD_ROLES
+from lib.sequence_runner import plan_steps, validate_message, step_mti, step_arrow, step_label, sequence_result, is_reply, is_awaited_request, APPROVE, WILDCARD_ROLES, delay_seconds
 from lib import subfields
 from lib.step_view import message_lines
 from lib.colors import paint, paint_status, paint_arrow, paint_span, paint_title
@@ -366,6 +366,9 @@ class ExecuteMenuState(State):
         for kind, i, j in plan_steps(mtis):
             if self.is_cancelled: return False
             self.execution_page = i // ui.page_size(EXECUTION_STEPS_PER_PAGE)
+            if (seconds := delay_seconds(steps[i])) is not None:
+                if not self._pause(context, i, seconds): return False
+                continue
             if kind == "orphan":
                 self.step_statuses[i] = "Skipped: response without request"
                 continue
@@ -463,6 +466,36 @@ class ExecuteMenuState(State):
         self.step_statuses[j] = "Sent"; self.step_messages[j] = (response_msg, None, None, layouts)
         log_transaction(self.active_sequence.name, request_msg, response_msg, status, self.execution_role, detail, layouts)
         return True
+
+    def _pause(self, context, i: int, seconds: int) -> bool:
+        """A delay step: waits `seconds` (S stops the run), answering echo requests; other messages stay for the next steps."""
+        self.step_statuses[i] = "Waiting"
+        self.wait_timeout = seconds; self.wait_start_time = time.time(); self.active_wait_index = i; self.ignored = 0; last_redraw_time = 0
+        try:
+            while not self.is_cancelled and time.time() - self.wait_start_time < seconds:
+                if self._poll_for_stop_command(): self.is_cancelled = True; break
+                if (current_time := time.time()) - last_redraw_time >= 1.0:
+                    self._draw_execution_screen(context, 'running'); last_redraw_time = current_time
+                time.sleep(0.1); context.process_network_events()
+                self._answer_queued_echoes(context)
+        finally:
+            self.active_wait_index = None; self.wait_start_time = None
+        if self.is_cancelled:
+            self.step_statuses[i] = "Cancelled"; return False
+        self.step_statuses[i] = "Done"
+        return True
+
+    def _answer_queued_echoes(self, context):
+        """Answers the echo requests (0800) received so far, in the last format used; keeps the rest, in order."""
+        if not context.simulator or not self.last_format: return
+        kept = []
+        while (data := context.simulator.get_received_message()) is not None:
+            try:
+                answered = self._answered_echo(context, self.last_format.unpack(data), self.last_format)
+            except Exception:
+                answered = False
+            if not answered: kept.append(data)
+        context.simulator.requeue(kept)
 
     def _accepts(self, context, message_format, data: bytes, test) -> bool:
         """Whether a received message is the one the step waits for; an 0800 it does not wait for is answered,
@@ -650,6 +683,7 @@ class ExecuteMenuState(State):
             
             if self.active_wait_index == i and execution_status == 'running':
                 current_status = self.step_statuses.get(i, ""); wait_text = "Waiting for response..." if "Sent" in current_status else "Waiting for request..."
+                if delay_seconds(step) is not None: wait_text = "Paused..."
                 remaining_time_str = ""
                 if self.wait_timeout is not None and self.wait_start_time is not None:
                     if (remaining := self.wait_timeout - (time.time() - self.wait_start_time)) >= 0:

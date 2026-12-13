@@ -1,5 +1,6 @@
 """Execute's pairing, end to end: requests sent and replies taken, issuer requests answered, echoes and strays set apart;
 and Context's network events. A fake host stands in for the socket."""
+import itertools
 import queue
 import unittest
 from types import SimpleNamespace
@@ -12,7 +13,7 @@ from core.types import TestCaseValueType as V
 from lib.formats import ISO
 from lib.iso_elements import ISOElementFactory
 from lib.iso_message import ISOMessage
-from lib.sequence_runner import ANY_RESPONSE, APPROVE
+from lib.sequence_runner import ANY_RESPONSE, APPROVE, delay_step
 
 TEMPLATES = [MessageTemplate(name="req", mti="0200", message_format="ISO", required_elements=[3, 4, 11, 41]),
              MessageTemplate(name="resp", mti="0210", message_format="ISO", required_elements=[3, 4, 11, 39, 41])]
@@ -51,6 +52,9 @@ class FakeHost:
     def send(self, data):
         request = ISO.unpack(data); self.sent.append(request)
         self.received += [ISO.pack(m) for m in self.on_request(request)]
+
+    def requeue(self, messages):
+        self.received[:0] = messages
 
     def answer_echo(self, request, message_format):
         self.echoes.append(request.elements[11].value)
@@ -109,6 +113,26 @@ class TestExecutePairing(unittest.TestCase):
         answer = host.sent[0]
         self.assertEqual((answer.mti, answer.elements[11].value, answer.elements[39].value), ("0210", "000555", "00"))
         self.assertEqual((state.ignored, host.echoes), (1, ["900001"]))
+
+    def test_a_delay_pauses_answers_echoes_and_keeps_the_request(self, *_):
+        host = FakeHost()
+        request = message("0200", de3="000000", de4="000000001000", de11="000555", de41="TERM0001")
+        host.received += [ISO.pack(ECHO), ISO.pack(request)]
+        clock = itertools.count(0, 0.5)
+        with mock.patch("cli.execute_menu_state.time.time", lambda: next(clock)):
+            state = ExecuteMenuState(); state.last_format = ISO
+            state.headless = True; state.active_sequence = TestSequence(name="g.s.seq", steps=[delay_step(3), "buy", APPROVE], role="issuer")
+            state.execution_role = "issuer"; state.timeout_option, state.custom_timeout = "custom", 60
+            state._run_repetitions(context(host))
+        self.assertEqual(state.step_statuses, {0: "Done", 1: "Received - Pass", 2: "Sent"})  # the request waited out the delay
+        self.assertEqual(host.echoes, ["900001"])  # answered during the delay
+
+    def test_stopping_during_a_delay_cancels_the_run(self, *_):
+        state = ExecuteMenuState(); state.headless = True
+        state.active_sequence = TestSequence(name="g.s.seq", steps=[delay_step(60), "buy"]); state.execution_role = "acquirer"
+        with mock.patch.object(state, "_poll_for_stop_command", return_value=True):
+            state._run_repetitions(context(FakeHost()))
+        self.assertEqual(state.step_statuses, {0: "Cancelled", 1: "Pending"})
 
 
 class TestNetworkEvents(unittest.TestCase):

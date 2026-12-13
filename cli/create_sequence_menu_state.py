@@ -4,7 +4,7 @@ from .State import State, draw_screen
 from .ui import ui
 from lib.colors import paint_arrow
 from core.models import TestSequence
-from lib.sequence_runner import step_label, step_mti, is_response_step, ANY_RESPONSE, APPROVE, DECLINE, WILDCARD_ROLES
+from lib.sequence_runner import step_label, step_mti, is_response_step, ANY_RESPONSE, APPROVE, DECLINE, WILDCARD_ROLES, MAX_DELAY, delay_step
 from lib.log import get_logger, trace_calls
 
 logger = get_logger(__name__)
@@ -155,8 +155,8 @@ class CreateSequenceMenuState(State):
         nav_cmds = ["< >"] if total_pages > 1 else []
         commands = [" | ".join(nav_cmds), "[D]one", "[P]rev Step", "[B]ack (Cancel)"]
         pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
-        wildcards = "/Any (response)" if role == "acquirer" else "/Approve /Decline"
-        action_hint = f"Actions: /Add {wildcards} /Delete /Role"
+        wildcards = ("/Any (accept any response) " if role == "acquirer" else "/Approve /Decline ") if self._awaits_response(context) else ""
+        action_hint = f"Actions: /Add {wildcards}/Delay /Delete /Role"
         choice = self._render_screen(context, title, body, commands, "Configure Steps", "Enter command: ", body_top_right_text=pagination_text, action_hint=action_hint).lower()
         self.error = ""
         if choice in ["b", "back"]:
@@ -191,6 +191,8 @@ class CreateSequenceMenuState(State):
                     self.error = f"Added step: {selected_message.name}"
             elif cmd in ['any', 'approve', 'decline']:
                 self._add_wildcard(context, {'any': ANY_RESPONSE, 'approve': APPROVE, 'decline': DECLINE}[cmd])
+            elif cmd.split()[:1] == ['delay']:
+                self._add_delay(cmd.split()[1] if len(cmd.split()) > 1 else input(f"Enter delay in seconds (1-{MAX_DELAY}): ").strip())
             elif cmd in ['r', 'role']:
                 other = "issuer" if role == "acquirer" else "acquirer"
                 if any(WILDCARD_ROLES.get(step) == role for step in self.temp_data['steps']):
@@ -217,18 +219,30 @@ class CreateSequenceMenuState(State):
     def _label(self, context, step: str) -> str:
         return step_label(step, self.temp_data['role'], context.test_message_manager.data, context.message_template_manager.data)
 
+    def _awaits_response(self, context) -> bool:
+        """Whether the last step is a request, the only step a response wildcard can follow."""
+        steps = self.temp_data['steps']
+        last_mti = step_mti(steps[-1], context.test_message_manager.data, context.message_template_manager.data) if steps else None
+        return bool(last_mti) and not is_response_step(last_mti)
+
+    def _add_delay(self, text: str):
+        """Adds a delay step: the run pauses there for that many seconds."""
+        if not text.isdigit() or not 1 <= int(text) <= MAX_DELAY:
+            self.error = f"The delay must be from 1 to {MAX_DELAY} seconds."
+            return
+        self.temp_data['steps'].append(delay_step(int(text)))
+        self.error = f"Added step: {delay_step(int(text))}"
+
     def _add_wildcard(self, context, wildcard: str):
         """Adds a wildcard step, which stands for the response to the request step before it."""
         role = self.temp_data['role']
         if WILDCARD_ROLES[wildcard] != role:
             self.error = f"'{wildcard[2:]}' is for {WILDCARD_ROLES[wildcard]} sequences."
             return
-        steps = self.temp_data['steps']
-        last_mti = step_mti(steps[-1], context.test_message_manager.data, context.message_template_manager.data) if steps else None
-        if not last_mti or is_response_step(last_mti):
-            self.error = f"'{wildcard[2:]}' goes right after a request step."
+        if not self._awaits_response(context):
+            self.error = f"'{wildcard[2:]}' is the response to the last step, so it goes right after a request step."
             return
-        steps.append(wildcard)
+        self.temp_data['steps'].append(wildcard)
         self.error = f"Added step: {wildcard}"
 
     @trace_calls

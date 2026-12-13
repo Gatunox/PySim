@@ -6,7 +6,7 @@ from core.types import TestCaseValueType
 from lib.iso_message import ISOMessage
 from lib.iso_elements import ISOElementFactory
 from lib.message_generator import MessageGenerator
-from lib.sequence_runner import (is_response_mti, plan_steps, validate_message, step_arrow, step_mti,
+from lib.sequence_runner import (delay_seconds, delay_step, step_label, is_response_mti, plan_steps, validate_message, step_arrow, step_mti,
                                  ANY_RESPONSE, APPROVE, DECLINE)
 
 
@@ -57,6 +57,16 @@ class TestWildcardsAndDirection(unittest.TestCase):
         self.assertEqual(step_mti("buy", tms, templates), "0200")
         self.assertEqual(step_mti(APPROVE, tms, templates), APPROVE)
         self.assertIsNone(step_mti("missing", tms, templates))
+
+
+class TestDelay(unittest.TestCase):
+    def test_delay_steps(self):
+        self.assertEqual(delay_step(5), "* Delay 5s")
+        self.assertEqual(delay_seconds("* Delay 5s"), 5)
+        self.assertIsNone(delay_seconds("* Delay 5"))
+        self.assertIsNone(delay_seconds("buy"))
+        self.assertEqual(step_label("* Delay 5s", "acquirer", [], []), "  * Delay 5s")  # no arrow, not 'not found'
+        self.assertEqual([kind for kind, _, _ in plan_steps(["0200", None, "0200", "0210"])], ["single", "single", "pair"])
 
 
 class TestEchoResponse(unittest.TestCase):

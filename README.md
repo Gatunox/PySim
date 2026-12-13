@@ -200,13 +200,15 @@ PySim pairs the steps by their MTI, and each step shows `←` when PySim sends i
 - a request with no response after it runs alone, with no wait: the acquirer sends it and goes on at once, so three `0200` in a row go out one right after the other. The issuer checks it and sends no answer;
 - the same test message can appear several times.
 
-**Wildcards** go right after a request step and stand for its response:
+**Wildcards** go right after a request step and stand for its response. The screen offers them only when the last step is a request:
 
 | Wildcard | Role | What it does |
 |---|---|---|
 | `/any` (Any response) | Acquirer | Waits for the response and accepts it without checking its fields |
 | `/approve` (Approve) | Issuer | Answers with the request itself: the response MTI, DE-39 `00`, a new DE-38 authorization code, and DE-7 set to now |
 | `/decline` (Decline) | Issuer | The same, with DE-39 `05` and no DE-38 |
+
+**Delays.** `/delay 5` (or `/delay`, which asks for the seconds) adds a step `* Delay 5s`: the run pauses there for 1 to 3600 seconds, for either role. `S` stops the run during the pause. Echo requests (0800) that arrive meanwhile are answered; any other message waits for the steps after the pause. Put a delay after an exchange, not between a request and its response, or the response step is skipped.
 
 A response must carry its request's STAN (DE-11), so DE-11 is always compared.
 

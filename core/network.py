@@ -41,6 +41,10 @@ class IsoSimulator(threading.Thread):
         self.header_size = struct.calcsize(self.struct_format)
 
     @trace_calls
+    def requeue(self, messages: list[bytes]):
+        """Puts messages taken from the receive queue back at its front, in their order."""
+        self.recv_queue.extendleft(reversed(messages))
+
     def get_received_message(self) -> bytes | None:
         """Pops and returns the oldest message from the receive queue if available."""
         if self.recv_queue:

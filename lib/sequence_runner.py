@@ -1,5 +1,6 @@
 """Pairs the steps of a test sequence into request/response exchanges and validates received messages."""
 
+import re
 from core.models import TestMessage, TestCaseValueType
 from .iso_message import ISOMessage
 
@@ -13,6 +14,19 @@ ANY_RESPONSE = "* Any response"  # acquirer: waits for the response and accepts 
 APPROVE = "* Approve"            # issuer: answers with the request itself, approved (DE-39 00)
 DECLINE = "* Decline"            # issuer: answers with the request itself, declined (DE-39 05)
 WILDCARD_ROLES = {ANY_RESPONSE: "acquirer", APPROVE: "issuer", DECLINE: "issuer"}
+
+# Delay steps: a pause in the run, for either role ('* Delay 5s').
+MAX_DELAY = 3600
+
+
+def delay_step(seconds: int) -> str:
+    return f"* Delay {seconds}s"
+
+
+def delay_seconds(step: str) -> int | None:
+    """The seconds of a delay step; None for any other step."""
+    match = re.fullmatch(r"\* Delay (\d+)s", step)
+    return int(match.group(1)) if match else None
 
 
 def is_response_mti(mti: str) -> bool:
@@ -60,7 +74,7 @@ def step_arrow(role: str, mti: str | None) -> str:
 def step_label(step: str, role: str, test_messages, templates) -> str:
     """A step as lists show it: '← purchase (0200)', '→ * Any response'."""
     mti = step_mti(step, test_messages, templates)
-    if step in WILDCARD_ROLES:
+    if step in WILDCARD_ROLES or delay_seconds(step) is not None:
         return f"{step_arrow(role, mti)} {step}"
     return f"{step_arrow(role, mti)} {step} ({mti or 'not found'})"
 
