@@ -20,6 +20,14 @@ A purchase and its reversal, run against the [host simulator](#the-host-simulato
 
 ![The request of step 1, element by element](docs/images/view-step.png)
 
+**Message templates** of each format; `/format` lists only one format.
+
+![The message templates, ISO and VISA, with the /Format action](docs/images/templates.png)
+
+**Modifying or copying a template** starts at its format, so a copy can be made for another network.
+
+![The format step of a template being modified, with the current format](docs/images/template-format.png)
+
 **A test message**: where each element takes its value from (fixed, from the card, or calculated when it is sent).
 
 ![The elements of a test message and where each value comes from](docs/images/test-message.png)
