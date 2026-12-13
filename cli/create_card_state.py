@@ -163,13 +163,13 @@ class CreateCardState(State):
         if self.field_index > 0: nav_group.append("[P]rev Field")
         if self.field_index < len(self.dynamic_fields) - 1: nav_group.append("[N]ext Field")
         
-        commands = ["  ".join(nav_group) if nav_group else None]
+        commands = [" | ".join(nav_group) if nav_group else None]
         # --- THE FIX: Only show [S]kip when creating, not when editing ---
         if optional and not self.is_editing:
             commands.append("[S]kip")
         if self.is_editing:
-            commands.append("[D]one (Confirm)")
-        commands.append("[B]ack (Discard)")
+            commands.append("[D]one")
+        commands.append("[B]ack (Cancel)")
         
         page_info = "Field Entry"
         choice = self._render_screen(context, title, body, commands, page_info, "Enter value or command: ")
@@ -217,11 +217,11 @@ class CreateCardState(State):
         if self.field_index > 0: nav_group.append("[P]rev Field")
         if self.field_index < len(self.dynamic_fields) - 1: nav_group.append("[N]ext Field")
         
-        commands = ["  ".join(nav_group) if nav_group else None]
-        if self.is_editing: commands.append("[D]one (Confirm)")
-        commands.append("[B]ack (Discard)")
+        commands = [" | ".join(nav_group) if nav_group else None]
+        if self.is_editing: commands.append("[D]one")
+        commands.append("[B]ack (Cancel)")
 
-        action_hint = "Actions: /[S]elect Brand"
+        action_hint = "Actions: /Select (brand)"
         page_info = "Field Entry"
         choice = self._render_screen(context, title, body, commands, page_info, "Enter command: ", action_hint=action_hint)
         self.error = ""
@@ -233,7 +233,7 @@ class CreateCardState(State):
         elif choice.lower() == 'n' and self.field_index < len(self.dynamic_fields) - 1:
             if not self.temp_data.get('card_brand'): self.error = "A Card Brand must be selected."; return None
             self.field_index += 1
-        elif choice.lower() == '/s': # Handle as slash command
+        elif choice.lower() in ('/s', '/select'): # Handle as slash command
             selection = self._select_from_list(context, "Card Brand")
             if selection:
                 product_details = next(p for p in CARD_BRANDS if p[0] == selection)
@@ -258,11 +258,11 @@ class CreateCardState(State):
             body = [f"  Current Selection: {current_val or 'Not Set'}", ""]
             for i, name in enumerate(page_opts, start=start): body.append(f"  {i+1}. {name}")
             
-            commands = [page_nav(list_page, total_pages), "[C]ancel"]
+            commands = [page_nav(list_page, total_pages), "[B]ack"]
             page_info = prompt
             choice = self._render_screen(context, title, body, commands, page_info, "Enter number or command: ")
             self.error = ""
-            if choice.lower() == 'c': return None
+            if choice.lower() == 'b': return None
             if choice.lower() in ['<', 'prev'] and list_page > 0: list_page -= 1; continue
             if choice.lower() in ['>', 'next'] and list_page < total_pages - 1: list_page += 1; continue
             try:

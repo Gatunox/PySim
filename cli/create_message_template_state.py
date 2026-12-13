@@ -100,7 +100,7 @@ class CreateMessageTemplateState(State):
         if self.is_editing or context.active_work_in_progress.name:
              nav_cmds.remove("[P]rev Step")
 
-        commands = ["  ".join(nav_cmds), "[B]ack (Cancel)"]; page_info = "Field Entry"; prompt = "Enter value or command: "
+        commands = [" | ".join(nav_cmds), "[B]ack (Cancel)"]; page_info = "Field Entry"; prompt = "Enter value or command: "
         choice = self._render_screen(context, title, body, commands, page_info, prompt)
         choice_lower = choice.lower()
 
@@ -128,13 +128,13 @@ class CreateMessageTemplateState(State):
             title = f"Step 3 of 4: Enter MTI for '{self.temp_data['name']}'"
             mti = self.temp_data['mti']; mti_desc = f" ({self._defs().iso_message_types.get(mti, 'N/A')})" if mti else ""
             body = [f"  Message Type Indicator (MTI): {mti}{mti_desc}"]
-            action_hint = "Actions: /[S]elect MTI"; nav_cmds = ["[P]rev Step", "[N]ext Step"]
-            commands = ["  ".join(nav_cmds), "[B]ack (Cancel)"]; page_info = "Field Entry"; prompt = "Enter value or command: "
+            action_hint = "Actions: /Select (MTI)"; nav_cmds = ["[P]rev Step", "[N]ext Step"]
+            commands = [" | ".join(nav_cmds), "[B]ack (Cancel)"]; page_info = "Field Entry"; prompt = "Enter value or command: "
             choice = self._render_screen(context, title, body, commands, page_info, prompt, action_hint=action_hint).lower()
             self.error = ""
             if choice == 'b': return 'discard_and_back'
             if choice == 'p': self.page -= 1; return None
-            if choice == '/s':
+            if choice in ('/s', '/select'):
                 if self._select_mti_from_list(context):
                     # Only advance if a selection was actually made
                     if self.temp_data.get('mti'):
@@ -186,7 +186,7 @@ class CreateMessageTemplateState(State):
                 de_name = self._defs().iso_data_element_definitions.get(de_num, ["Unknown"])[0]
                 body.append(f"    {i+1}. DE-{de_num:<3} ({de_name})"[:ui.columns])
             
-            action_hint = "Actions: /delete"
+            action_hint = "Actions: /Delete"
             nav_cmds = ["< >"] if total_pages > 1 else []
             nav_cmds += ["[P]rev Step", "[D]one"]
             
@@ -250,11 +250,11 @@ class CreateMessageTemplateState(State):
         element_lines = self._format_elements_for_display(self.temp_data['required_elements'], "    Elements: ")
         body = [ "  Please review the template:", "", f"    Name:     {self.temp_data['name']}", f"    MTI:      {self.temp_data['mti']}", f"    Format:   {self.temp_data['message_format']}"]
         body.extend(element_lines)
-        commands = ["[S]ave and Exit", "[C]ancel"]; page_info = "Final Confirmation"
+        commands = ["[Y]es (Save)", "[N]o (Discard)"]; page_info = "Final Confirmation"
         prompt = "Would you like to save these changes?: "
         choice = self._render_screen(context, title, body, commands, page_info, prompt).lower()
         self.error = ""
-        if choice in ['s', 'save']: return 'save_and_back'
-        if choice in ['c', 'cancel']: return 'discard_and_back'
-        self.error = "Invalid choice. Please enter 's' or 'c'."
+        if choice in ['y', 'yes']: return 'save_and_back'
+        if choice in ['n', 'no']: return 'discard_and_back'
+        self.error = "Invalid command. Enter Y or N."
         return None

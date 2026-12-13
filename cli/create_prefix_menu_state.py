@@ -120,7 +120,7 @@ class CreatePrefixMenuState(State):
             for b_dict in sorted_bins:
                 body.append(f"    - {b_dict['digits']}")
 
-        action_hint = "Actions: /[A]dd BIN, /[D]elete BIN"
+        action_hint = "Actions: /Add /Delete (BIN)"
         prev_command = "[P]rev Step" if not self.is_editing else None
         # --- THE FIX: Added [B]ack (Cancel) to the commands ---
         commands = [cmd for cmd in [prev_command, "[D]one", "[B]ack (Cancel)"] if cmd]

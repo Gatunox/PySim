@@ -29,7 +29,7 @@ def _discover_states():
                 # Look inside the imported module for classes that are subclasses of State
                 for name, obj in inspect.getmembers(module, inspect.isclass):
                     # Make sure it's a subclass of State and not State itself
-                    if issubclass(obj, State) and obj is not State:
+                    if issubclass(obj, State) and obj is not State and obj.__module__ == module_name:  # not one it imports
                         # Add the class to our dictionary
                         if name in ALL_STATES:
                             # This can help catch accidental duplicate class names

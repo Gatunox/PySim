@@ -105,7 +105,7 @@ class CreateBankMenuState(State):
         
         nav_cmds = ["[P]rev Step"]
         if current_val: nav_cmds.append("[D]one")
-        commands = ["  ".join(nav_cmds), "[B]ack (Cancel)"]
+        commands = [" | ".join(nav_cmds), "[B]ack (Cancel)"]
 
         page_info = "Field Entry"
         prompt = "Enter value or command: "

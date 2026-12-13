@@ -2,7 +2,6 @@
 
 import logging
 import math
-import copy
 from .State import State, draw_screen
 from .ui import ui
 
@@ -12,9 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 class SelectConnectionMenuState(State):
-    """
-    A state for selecting a connection to connect, modify, or delete.
-    """
+    """The connections, to pick the one to connect."""
     @trace_calls
     def __init__(self, action: str):
         self.action = action
@@ -31,8 +28,7 @@ class SelectConnectionMenuState(State):
         return input(f"{prompt}").strip().lower()
     @trace_calls
     def handle_input(self, context):
-        breadcrumb_map = {'connect': 'Select Connection', 'modify': 'Modify Connection', 'delete': 'Delete Connection'}
-        context.add_breadcrumbs_menu(breadcrumb_map.get(self.action, "Select Connection"))
+        context.add_breadcrumbs_menu("Select Connection")
         context.add_previous_state(self)
         connections = sorted(context.connection_manager.data, key=lambda c: c.name)
         if not connections:
@@ -59,25 +55,5 @@ class SelectConnectionMenuState(State):
                         context.connect(connection)
                         # --- THE FIX: Immediately return to the previous state (ConnectionMenuState) ---
                         return context.back_to_previous_state()
-                    elif self.action == 'modify':
-                        context.editing_manager = context.connection_manager; context.editing_item_index = context.connection_manager.data.index(connection)  # index in the whole list, not the sorted one shown
-                        context.active_work_in_progress = copy.deepcopy(connection)
-                        return context.get_state('CreateClientConnectionMenuState')
-                    elif self.action == 'delete':
-                        if self._handle_delete(context, connection): return self.handle_input(context)
-                        else: continue
                 else: self.error = "Invalid selection number."
             except ValueError: self.error = "Invalid command."
-
-    @trace_calls
-    def _handle_delete(self, context, connection):
-        body = ["", f"  You are about to delete:", f"  '{connection.name}'", "", "This cannot be undone."]
-        hint = "WARNING: This action cannot be undone."
-        context.add_breadcrumbs_menu(connection.name)  # the path names the connection
-        choice = self._render_screen(context, None, body, ["[B]ack"], "Confirmation", "Type 'delete' to confirm: ", action_hint=hint)
-        context.pop_breadcrumbs_menu()
-        if choice == 'delete':
-            context.connection_manager.delete_item(connection.name, 'name')
-            context.notice = f"Connection '{connection.name}' deleted."
-            return True
-        else: context.notice = "Deletion cancelled."; return False

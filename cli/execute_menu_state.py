@@ -137,7 +137,7 @@ class ExecuteMenuState(State):
         groups = sorted(set(s.name.split('.')[0] for s in all_sequences if '.' in s.name))
         title = "Select Group"
         choice = self._render_selection_list(context, title, groups, "Select Group", "Enter number or command: ",
-                                             action_hint="Actions: /tags (find sequences by tags)").lower()
+                                             action_hint="Actions: /Tags (find sequences by tags)").lower()
         if choice in ('/t', '/tags'):
             tags = self._ask_tags(context)
             if tags: self.search_tags = tags; self.list_page = 0; self.phase = 5
@@ -152,7 +152,7 @@ class ExecuteMenuState(State):
         subgroups = sorted(set(s.name.split('.')[1] for s in context.test_sequence_manager.data if s.name.startswith(f"{self.selected_group}.")))
         title = [f"Group: {self.selected_group}", "└─ Select a Sub-Group"]
         choice = self._render_selection_list(context, title, subgroups, "Select Sub-Group", "Enter number or command: ",
-                                             action_hint=f"Actions: /all (run every sequence of {self.selected_group})").lower()
+                                             action_hint=f"Actions: /All (run every sequence of {self.selected_group})").lower()
         if choice in ('/a', '/all'):
             self._start_batch([s for s in context.test_sequence_manager.data if s.name.startswith(f"{self.selected_group}.")], self.selected_group); return
         if (selected := self._handle_list_choice(choice, subgroups)) == 'back':
@@ -166,7 +166,7 @@ class ExecuteMenuState(State):
         sequences = sorted([s for s in context.test_sequence_manager.data if s.name.startswith(prefix)], key=lambda s: s.name)
         title = [f"Group: {self.selected_group}", f"└─ Sub-Group: {self.selected_subgroup}", "   └─ Select a Sequence"]
         choice = self._render_selection_list(context, title, [f"{s.name.replace(prefix, '')} ({len(s.steps)} steps)" for s in sequences], "Select Sequence", "Enter number or command: ",
-                                             action_hint=f"Actions: /all (run every sequence of {prefix[:-1]})", tags=self._tags_of(context, sequences)).lower()
+                                             action_hint=f"Actions: /All (run every sequence of {prefix[:-1]})", tags=self._tags_of(context, sequences)).lower()
         if choice in ('/a', '/all'):
             self._start_batch(sequences, prefix[:-1]); return
         if (selected := self._handle_list_choice(choice, sequences)) == 'back':
@@ -191,7 +191,7 @@ class ExecuteMenuState(State):
         sequences = sequences_with_tags(context.test_sequence_manager.data, context.test_message_manager.data, self.search_tags)
         title = [f"Tags: {paint(', '.join(self.search_tags), 'blue')}", f"└─ {len(sequences)} sequence(s) found"]
         choice = self._render_selection_list(context, title, [f"{s.name} ({len(s.steps)} steps)" for s in sequences],
-                                             "Select Sequence", "Enter number or command: ", action_hint="Actions: /tags (new search) /all (run every one found)",
+                                             "Select Sequence", "Enter number or command: ", action_hint="Actions: /Tags (new search) /All (run every one found)",
                                              tags=self._tags_of(context, sequences)).lower()
         if choice in ('/t', '/tags'):
             if tags := self._ask_tags(context): self.search_tags = tags; self.list_page = 0
@@ -220,23 +220,23 @@ class ExecuteMenuState(State):
             body.append(paint_arrow(paint_span(line, name_at, name_at + len(name), "step")))
         nav = page_nav(self.step_list_page, pages)
         can_connect = not context.is_connected() and not context.simulator
-        cmds = ["[R]un Sequence", "[C]onnect" if can_connect else None, nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
-        hint = f"Actions: /timeout;  Run: R [times], up to {MAX_REPETITIONS} (R alone runs once)"
+        cmds = [nav, "[B]ack"]; page_info = "Preparation"; prompt = "Enter action or command: "
+        hint = f"Actions: /Run [times, up to {MAX_REPETITIONS}] {'/Connect ' if can_connect else ''}/Timeout"
         choice = self._render_screen(context, None, body, cmds, page_info, prompt, action_hint=hint).lower()
         if choice == 'b': self.phase = 5 if self.search_tags else 2; self.step_list_page = 0; return
         if choice in ('<', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
         if choice in ('>', 'next') and self.step_list_page < pages - 1: self.step_list_page += 1; return
         words = choice.split()
-        if words and words[0] in ('r', 'run'):
+        if words and words[0] in ('/r', '/run'):
             if len(words) > 2 or (len(words) == 2 and not (words[1].isdigit() and 1 <= int(words[1]) <= MAX_REPETITIONS)):
                 self.error = f"Repetitions must be a number from 1 to {MAX_REPETITIONS}."; return
             self.repetitions = int(words[1]) if len(words) == 2 else 1
             context.process_network_events()  # a client may have connected while this screen waited for input
             if context.is_connected(): self.phase = 4
             elif context.simulator: self.error = "No client connected yet. Wait for it to connect, then run again."
-            else: self.error = "Not connected. Press C to connect."
+            else: self.error = "Not connected. Use /Connect first."
             return
-        if choice in ('c', 'connect') and can_connect: self.phase = 6; return
+        if choice in ('/c', '/connect') and can_connect: self.phase = 6; return
         if choice in ('/t', '/timeout'): self._configure_timeout(context)
         else: self.error = "Invalid choice."
 
@@ -260,19 +260,19 @@ class ExecuteMenuState(State):
             body.append(f"    #{i+1}. {sequence.name} ({sequence.role.capitalize()}, {len(sequence.steps)} steps)"[:ui.columns])
         nav = page_nav(self.step_list_page, pages)
         can_connect = not context.is_connected() and not context.simulator
-        cmds = ["[R]un All", "[C]onnect" if can_connect else None, nav, "[B]ack"]
+        cmds = [nav, "[B]ack"]
         choice = self._render_screen(context, None, body, cmds, "Preparation", "Enter action or command: ",
-                                     action_hint="Actions: /timeout;  Run: R runs each sequence once, in this order").lower()
+                                     action_hint=f"Actions: /Run (each sequence once, in this order) {'/Connect ' if can_connect else ''}/Timeout").lower()
         if choice == 'b': self.phase = self.batch_from; self.batch = []; self.step_list_page = 0; return
         if choice in ('<', 'prev') and self.step_list_page > 0: self.step_list_page -= 1; return
         if choice in ('>', 'next') and self.step_list_page < pages - 1: self.step_list_page += 1; return
-        if choice in ('r', 'run'):
+        if choice in ('/r', '/run'):
             context.process_network_events()
             if context.is_connected(): self.phase = 8
             elif context.simulator: self.error = "No client connected yet. Wait for it to connect, then run again."
-            else: self.error = "Not connected. Press C to connect."
+            else: self.error = "Not connected. Use /Connect first."
             return
-        if choice in ('c', 'connect') and can_connect: self.phase = 6; return
+        if choice in ('/c', '/connect') and can_connect: self.phase = 6; return
         if choice in ('/t', '/timeout'): self._configure_timeout(context)
         else: self.error = "Invalid choice."
 
@@ -553,7 +553,7 @@ class ExecuteMenuState(State):
                 else: self.error = f"Run must be from 1 to {len(self.run_statuses)}."
                 continue
             words = choice.split()
-            if words and words[0] in ('v', 'view'):
+            if words and words[0] in ('/v', '/view'):
                 self._view_step(context, words[1:]); continue
             if choice == '<' and self.execution_page > 0: self.execution_page -= 1; self.error = ""
             elif choice == '>' and self.execution_page < total_pages - 1: self.execution_page += 1; self.error = ""
@@ -563,7 +563,7 @@ class ExecuteMenuState(State):
         """Shows the message of step `args[0]` of the run on screen, paged, until the user goes back."""
         steps = self.active_sequence.steps
         if len(args) != 1 or not args[0].isdigit() or not 1 <= int(args[0]) <= len(steps):
-            self.error = f"Enter V and a step number from 1 to {len(steps)}, e.g. V 1."; return
+            self.error = f"Enter /View and a step number from 1 to {len(steps)}, e.g. /View 1."; return
         index = int(args[0]) - 1
         if index not in self.step_messages:
             self.error = f"Step #{index + 1} has no message ({self.step_statuses.get(index, 'Pending')})."; return
@@ -664,12 +664,10 @@ class ExecuteMenuState(State):
             commands = ["[S]top"]
         else:
             title = "Execution Finished:" if execution_status == 'finished' else "Execution Stopped:"
-            prompt = "Enter command: "; commands = ["[B]ack"]
-            commands.insert(0, "[V]iew Step")
-            if len(self.run_statuses) > 1: commands.append(f"Run [1-{len(self.run_statuses)}]")
-            commands.insert(1, page_nav(self.execution_page, total_pages))
+            prompt = "Enter action or command: "; commands = [page_nav(self.execution_page, total_pages), "[B]ack"]
             if not final_action_hint:
-                final_action_hint = "View a step's message: V <step>"
+                runs = f";  Run to show: 1-{len(self.run_statuses)}" if len(self.run_statuses) > 1 else ""
+                final_action_hint = f"Actions: /View <step> (its message){runs}"
 
         body = [paint_title(title), f"  {self.active_sequence.name}{run_text}", "", "Steps:"]
         start_index = self.execution_page * ui.page_size(EXECUTION_STEPS_PER_PAGE)

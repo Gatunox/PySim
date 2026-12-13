@@ -1,49 +1,40 @@
-# file: cli/card_settings_menu_state.py (CREATED/UPDATED)
+# file: cli/card_settings_menu_state.py
 
-import logging
-from .State import State, draw_screen
+from .manage_list_state import ManageListState
+from .ui import ui
+
+from lib.emv_definitions import CARD_BRANDS
+from lib.references import card_users, used_by_lines
 
 
-logger = logging.getLogger(__name__)
+class CardSettingsMenuState(ManageListState):
+    """The cards, with /New /Modify /Delete."""
+    noun, plural, breadcrumb, title = "card", "cards", "Manage Cards", "Manage Cards"
 
+    def items(self, context): return sorted(context.card_manager.data, key=lambda c: c.name)
+    def label(self, context, card): return f"{card.name} (PAN: {card.pan})"
+    def start_new(self, context): return context.get_state('CreateCardState')
 
-class CardSettingsMenuState(State):
+    def start_modify(self, context, card):
+        context.editing_manager = context.card_manager
+        context.editing_item_index = context.card_manager.data.index(card)  # index in the whole list, not the sorted one shown
+        work_in_progress = card.to_dict()
+        if work_in_progress.get('emv_data'):  # the editor shows the EMV data as fields of their own
+            work_in_progress.update(work_in_progress.pop('emv_data'))
+        for brand, _, aid, _ in CARD_BRANDS:  # the brand, from the card's AID
+            if work_in_progress.get('aid') and aid == work_in_progress['aid']:
+                work_in_progress['card_brand'] = brand; break
+        context.active_work_in_progress = work_in_progress
+        return context.get_state('CreateCardState')
 
-    def __init__(self):
-        self.error = ""
+    def delete_lines(self, context, card):
+        return [f"  You are about to delete the card '{card.name}'.", "",
+                *used_by_lines(card_users(card, context.test_message_manager.data), "test message", ui.rows - 4)]
 
-    def __eq__(self, other):
-        return isinstance(other, CardSettingsMenuState)
+    def delete_warning(self, context, card):
+        users = card_users(card, context.test_message_manager.data)
+        return "WARNING: they will no longer find it. This action cannot be undone." if users else "WARNING: This action cannot be undone."
 
-    def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
-        draw_screen(context, body_content, title=title, top_right=body_top_right_text, hint=action_hint, message=self.error, commands=commands, page_info=page_info)
-        return input(f"{prompt}").strip().lower()
-    def handle_input(self, context):
-        context.add_breadcrumbs_menu("Manage Cards")
-        context.add_previous_state(self)
-        
-        while True:
-            
-            title = "Card Management"
-            body_content = [
-                "  1. Create New Card",
-                "  2. Modify Existing Card",
-                "  3. Delete Existing Card",
-            ]
-            commands = ["[B]ack"]
-            page_info = "Menu"
-            prompt = "Enter your choice: "
-
-            choice = self._render_screen(context, title, body_content, commands, page_info, prompt)
-            self.error = ""
-
-            if choice == "1":
-                return context.get_state('CreateCardState')
-            elif choice == "2":
-                return context.get_state('SelectCardMenuState', action='modify')
-            elif choice == "3":
-                return context.get_state('SelectCardMenuState', action='delete')
-            elif choice == "b":
-                return context.back_to_previous_state()
-            else:
-                self.error = "Invalid choice. Please try again."
+    def delete(self, context, card):
+        context.card_manager.delete_item(card.name, 'name')
+        context.notice = f"Card '{card.name}' deleted."

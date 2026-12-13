@@ -1,58 +1,24 @@
 # file: cli/bank_settings_menu_state.py
 
-from .State import State, draw_screen
+import copy
 
-from lib.log import get_logger, trace_calls
-
-logger = get_logger(__name__)
+from .manage_list_state import ManageListState
 
 
-class BankSettingsMenuState(State):
-    @trace_calls
-    def __init__(self):
-        self.error = ""
+class BankSettingsMenuState(ManageListState):
+    """The banks, with /New /Modify /Delete."""
+    noun, plural, breadcrumb, title = "bank", "banks", "Banks", "Manage Banks"
 
-    @trace_calls
-    def __eq__(self, other):
-        return isinstance(other, BankSettingsMenuState)
+    def items(self, context): return sorted(context.bank_manager.data, key=lambda b: b.name)
+    def label(self, context, bank): return f"{bank.name} (FIID: {bank.fiid})"
+    def start_new(self, context): return context.get_state('CreateBankMenuState')
 
-    @trace_calls
-    def _render_screen(self, context, body_content, commands, page_info, prompt):
-        """Renders the entire UI screen based on the provided specification."""
-        draw_screen(context, body_content, message=self.error, commands=commands, page_info=page_info)
-        return input(f"{prompt}").strip().lower()
-    @trace_calls
-    def handle_input(self, context):
-        """
-        Displays the bank settings menu, gets one input, and returns the next state.
-        """
-        context.add_breadcrumbs_menu("Banks")
-        context.add_previous_state(self)
+    def start_modify(self, context, bank):
+        context.editing_manager = context.bank_manager
+        context.editing_item_index = context.bank_manager.data.index(bank)  # index in the whole list, not the sorted one shown
+        context.active_work_in_progress = copy.deepcopy(bank)
+        return context.get_state('CreateBankMenuState')
 
-        body_content = [
-            "Manage Banks", "",
-            "  1. Create New Bank",
-            "  2. Modify Existing Bank",
-            "  3. Delete Existing Bank",
-        ]
-        
-        commands = ["[B]ack"]
-        page_info = "Bank Management"
-        prompt = "Enter your choice: "
-
-        while True:
-            choice = self._render_screen(context, body_content, commands, page_info, prompt)
-            self.error = ""
-
-            if choice == "1":
-                return context.get_state('CreateBankMenuState')
-            elif choice == "2":
-                # Calls the new selection state with 'modify' action
-                return context.get_state('SelectBankMenuState', action='modify')
-            elif choice == "3":
-                # Calls the new selection state with 'delete' action
-                return context.get_state('SelectBankMenuState', action='delete')
-            elif choice == "b":
-                return context.back_to_previous_state()
-            else:
-                self.error = "Invalid choice. Please try again."
+    def delete(self, context, bank):
+        context.bank_manager.delete_item(bank.name, 'name')
+        context.notice = f"Bank '{bank.name}' deleted."

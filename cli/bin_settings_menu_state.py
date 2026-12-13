@@ -1,49 +1,32 @@
-# file: cli/bin_settings_menu_state.py (CREATED/UPDATED)
+# file: cli/bin_settings_menu_state.py
 
-import logging
-from .State import State, draw_screen
+import copy
 
-
-logger = logging.getLogger(__name__)
+from .manage_list_state import ManageListState
 
 
-class BINSettingsMenuState(State):
+class BINSettingsMenuState(ManageListState):
+    """The BIN prefixes, one per FIID, with /New /Modify /Delete."""
+    noun, plural, breadcrumb, title = "prefix", "prefixes", "BIN Prefixes", "Manage BIN Prefixes"
 
-    def __init__(self):
-        self.error = ""
+    def items(self, context): return sorted(context.prefix_manager.data, key=lambda p: p.fiid)
 
-    def __eq__(self, other):
-        return isinstance(other, BINSettingsMenuState)
+    def label(self, context, prefix):
+        bank_name = next((b.name for b in context.bank_manager.data if b.fiid == prefix.fiid), "Unknown Bank")
+        return f"FIID: {prefix.fiid} ({bank_name}) - {len(prefix.bins)} BINs"
 
-    def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
-        draw_screen(context, body_content, title=title, top_right=body_top_right_text, hint=action_hint, message=self.error, commands=commands, page_info=page_info)
-        return input(f"{prompt}").strip().lower()
-    def handle_input(self, context):
-        context.add_breadcrumbs_menu("BIN Prefixes")
-        context.add_previous_state(self)
-        
-        while True:
-            
-            title = "BIN Prefix Management"
-            body_content = [
-                "  1. Create New Prefix",
-                "  2. Modify Existing Prefix",
-                "  3. Delete Existing Prefix",
-            ]
-            commands = ["[B]ack"]
-            page_info = "Menu"
-            prompt = "Enter your choice: "
+    def start_new(self, context): return context.get_state('CreatePrefixMenuState')
 
-            choice = self._render_screen(context, title, body_content, commands, page_info, prompt)
-            self.error = ""
+    def start_modify(self, context, prefix):
+        context.editing_manager = context.prefix_manager
+        context.editing_item_index = context.prefix_manager.data.index(prefix)  # index in the whole list, not the sorted one shown
+        context.active_work_in_progress = copy.deepcopy(prefix)
+        return context.get_state('CreatePrefixMenuState')
 
-            if choice == "1":
-                return context.get_state('CreatePrefixMenuState')
-            elif choice == "2":
-                return context.get_state('SelectPrefixMenuState', action='modify')
-            elif choice == "3":
-                return context.get_state('SelectPrefixMenuState', action='delete')
-            elif choice == "b":
-                return context.back_to_previous_state()
-            else:
-                self.error = "Invalid choice. Please try again."
+    def delete_lines(self, context, prefix):
+        return [f"  You are about to delete the prefix for FIID '{prefix.fiid}'.",
+                f"  This will remove the configuration for all {len(prefix.bins)} associated BINs."]
+
+    def delete(self, context, prefix):
+        context.prefix_manager.delete_item(prefix.fiid, 'fiid')
+        context.notice = f"Prefix for FIID '{prefix.fiid}' deleted."

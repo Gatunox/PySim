@@ -38,11 +38,7 @@ from cli.create_test_message_state import CreateTestMessageState
 from cli.execute_menu_state import ExecuteMenuState
 from cli.key_settings_menu_state import KeySettingsMenuState
 from cli.main_menu_state import MainMenuState
-from cli.select_bank_menu_state import SelectBankMenuState
-from cli.select_card_menu_state import SelectCardMenuState
 from cli.select_connection_menu_state import SelectConnectionMenuState
-from cli.select_key_menu_state import SelectKeyMenuState
-from cli.select_prefix_menu_state import SelectPrefixMenuState
 from cli.settings_menu_state import SettingsMenuState
 
 logger = logging.getLogger(__name__)
@@ -99,11 +95,7 @@ class Context:
             'ExecuteMenuState': ExecuteMenuState,
             'KeySettingsMenuState': KeySettingsMenuState,
             'MainMenuState': MainMenuState,
-            'SelectBankMenuState': SelectBankMenuState,
-            'SelectCardMenuState': SelectCardMenuState,
             'SelectConnectionMenuState': SelectConnectionMenuState,
-            'SelectKeyMenuState': SelectKeyMenuState,
-            'SelectPrefixMenuState': SelectPrefixMenuState,
             'SettingsMenuState': SettingsMenuState,
         }
 

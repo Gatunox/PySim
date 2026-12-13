@@ -106,7 +106,7 @@ class CreateSequenceMenuState(State):
             body = [f"  Group: {self.name_prefix[:-1]}", f"  Name:  {self.temp_data['name'][len(self.name_prefix):]}"]
         else:
             body = [f"  Name: {self.temp_data['name']}"]
-        commands = ["[N]ext", "[P]revious", "[B]ack (Cancel)"]
+        commands = ["[P]rev Step", "[N]ext Step", "[B]ack (Cancel)"]
         page_info = "Enter New Name"
         prompt = "Enter name or command: "
         choice = self._render_screen(context, title, body, commands, page_info, prompt).lower()
@@ -153,7 +153,7 @@ class CreateSequenceMenuState(State):
         body = [f"  Role: {role.capitalize()}", "", f"  Steps ({len(self.temp_data['steps'])}):"]
         body.extend([paint_arrow(f"    #{start + i + 1}. {self._label(context, step)}"[:ui.columns]) for i, step in enumerate(steps_on_page)])
         nav_cmds = ["< >"] if total_pages > 1 else []
-        commands = [" | ".join(nav_cmds), "[D]one", "[P]rev Step", "[B]ack (Cancel)"]
+        commands = [" | ".join(nav_cmds), "[P]rev Step", "[D]one", "[B]ack (Cancel)"]
         pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
         wildcards = ("/Any (accept any response) " if role == "acquirer" else "/Approve /Decline ") if self._awaits_response(context) else ""
         action_hint = f"Actions: /Add {wildcards}/Delay /Delete /Role"
@@ -248,7 +248,7 @@ class CreateSequenceMenuState(State):
     @trace_calls
     def _page_confirm(self, context):
         title = "Final Confirmation, Do you want to delete this sequence?" if self.is_deleting else "Final Confirmation, please review"
-        commands = ["[Y]es", "[N]o"] if self.is_deleting else ["[S]ave", "[C]ancel"]
+        commands = ["[Y]es (Delete)", "[N]o (Cancel)"] if self.is_deleting else ["[Y]es (Save)", "[N]o (Discard)"]
         self.list_page = 0  # Reset to page 1
         while True:
             body = [
@@ -266,24 +266,18 @@ class CreateSequenceMenuState(State):
             commands_with_nav = nav_cmds + commands
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
             page_info = "Final Confirmation"
-            prompt = "Enter command: "
+            prompt = "Delete it? " if self.is_deleting else "Save it? "
             choice = self._render_screen(context, title, body, commands_with_nav, page_info, prompt, body_top_right_text=pagination_text).lower()
             self.error = ""
-            if self.is_deleting:
-                if choice in ["y", "yes"]:
-                    return "delete_and_back"
-                if choice in ["n", "no"]:
-                    return "discard_and_back"
-            else:
-                if choice in ["s", "save"]:
-                    return "save_and_back"
-                if choice in ["c", "cancel"]:
-                    return "discard_and_back"
+            if choice in ["y", "yes"]:
+                return "delete_and_back" if self.is_deleting else "save_and_back"
+            if choice in ["n", "no"]:
+                return "discard_and_back"
             if choice in ["<", "prev"] and self.list_page > 0:
                 self.list_page -= 1
                 continue
             if choice in [">", "next"] and self.list_page < total_pages - 1:
                 self.list_page += 1
                 continue
-            self.error = f"Error: Invalid command. Please enter {'y, n' if self.is_deleting else 's, c'}, <, or >."
+            self.error = "Invalid command. Enter Y or N."
             continue

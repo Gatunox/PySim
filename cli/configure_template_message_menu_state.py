@@ -1,7 +1,7 @@
 # file: cli/configure_template_message_menu_state.py
 import math
 import copy
-from .State import State, draw_screen
+from .State import State, draw_screen, confirm_delete
 from .ui import ui
 
 from core.models import MessageTemplate
@@ -55,14 +55,11 @@ class ConfigureTemplateMessageMenuState(State):
         context.add_breadcrumbs_menu(f"Delete Template > {t.message_format} - {t.mti} - {t.name}")
         users = template_users(t.name, context.test_message_manager.data)
         body = ["  You are about to delete this template.", "", *used_by_lines(users, "test message", ui.rows - 4)]
-        confirm_choice = self._render_screen(context, None, body, ["[B]ack (Cancel)"], "Delete Confirmation",
-                                             "Are you sure? (y/n): ", action_hint="WARNING: they will no longer find it. This action cannot be undone." if users else "WARNING: This action cannot be undone.")
+        confirmed = confirm_delete(context, body, "WARNING: they will no longer find it. This action cannot be undone." if users else "WARNING: This action cannot be undone.")
         context.pop_breadcrumbs_menu()
-        if confirm_choice.lower() == 'y':
+        if confirmed:
             context.message_template_manager.delete(template_to_delete.name)
             context.notice = "Template deleted."
-        else:
-            context.notice = "Deletion cancelled."
 
     def _format_elements_for_display(self, elements: list, prefix: str) -> list:
         """Helper to format a list of elements for display, wrapping lines."""
@@ -91,15 +88,15 @@ class ConfigureTemplateMessageMenuState(State):
             f"    Format:   {template.message_format}"
         ]
         body.extend(element_lines)
-        commands = ["[M]odify | [B]ack"]
+        commands = ["[B]ack"]
         page_info = "View Mode"
-        prompt = "Enter command: "
+        prompt = "Enter action or command: "
         self.error = ""
         while True:
-            choice = self._render_screen(context, title, body, commands, page_info, prompt).lower()
+            choice = self._render_screen(context, title, body, commands, page_info, prompt, action_hint="Actions: /Modify").lower()
             self.error = ""
             if choice in ['b', 'back']: return None
-            if choice in ['m', 'modify']: return 'modify'
+            if choice in ['/m', '/modify']: return 'modify'
             self.error = "Invalid command."
 
     def _start_modify(self, context, template: MessageTemplate, index: int):
@@ -126,16 +123,13 @@ class ConfigureTemplateMessageMenuState(State):
             body_content = []
             if not templates:
                 body_content.append("\n No templates exist.")
-                action_hint = "Actions: /new"
+                action_hint = "Actions: /New"
             else:
                 body_content.extend([f"  {i+1}. {t.message_format} - {t.mti} - {t.name}" for i, t in enumerate(templates_on_page, start=start_index)])
-                action_hint = "Actions: /new /modify /copy /delete"
+                action_hint = "Actions: /New /Modify /Copy /Delete"
 
             pagination_text = f"Page {self.template_list_page + 1}/{total_pages}" if total_pages > 1 else ""
-            nav_cmds = []
-            if self.template_list_page > 0: nav_cmds.append("<")
-            if self.template_list_page < total_pages - 1: nav_cmds.append(">")
-            commands = ["  ".join(nav_cmds), "[B]ack"]
+            commands = ["< >" if total_pages > 1 else None, "[B]ack"]
             page_info = "Menu"
             prompt = "Enter a number to view, an action, or command: "
             

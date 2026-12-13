@@ -12,11 +12,11 @@ A purchase and its reversal, run against the [host simulator](#the-host-simulato
 
 ![The main menu](docs/images/main-menu.png)
 
-**A sequence that ran**, each response checked against the test message.
+**A sequence that ran**, each response checked against the test message, with a 2-second pause before the reversal.
 
-![A finished sequence in Execute, each step Sent or Pass](docs/images/execute.png)
+![A finished sequence in Execute: each step Sent or Pass, and a Delay step Done](docs/images/execute.png)
 
-**`V 1`** shows the message that step 1 sent, element by element.
+**`/view 1`** shows the message that step 1 sent, element by element.
 
 ![The request of step 1, element by element](docs/images/view-step.png)
 
@@ -60,10 +60,10 @@ python3 pysim.py
 
 1. In the main menu, choose `3` (Connections), then `1` (Connect), then the `Localhost` connection. The top line should say you are connected. Press `B` to go back.
 2. Choose `1` (Execute Tests) and open the group `develop`, then a subgroup such as `initial_test`, then a sequence.
-3. The screen lists the sequence's role and steps (the sample sequences are `Acquirer`). Type `R` to run it, or `R 5` to run it 5 times.
-4. Each step shows Pass, Warning or Fail, and `V <step>` shows its message on screen. The full exchange, request and response side by side, is written under `logs/`.
+3. The screen lists the sequence's role and steps (the sample sequences are `Acquirer`). Type `/run` to run it, or `/run 5` to run it 5 times.
+4. Each step shows Pass, Warning or Fail, and `/view <step>` shows its message on screen. The full exchange, request and response side by side, is written under `logs/`.
 
-To try the other direction, start the host in client mode (`2`) and in PySim connect to `Local Server`, then run a sequence whose role is `Issuer` (`/role` in Configure -> Test Sequences -> Modify switches it).
+To try the other direction, start the host in client mode (`2`) and in PySim connect to `Local Server`, then run a sequence whose role is `Issuer` (`/role` in the sequence editor, Configure -> Test Sequences -> `/modify`, switches it).
 
 <br>
 
@@ -91,11 +91,18 @@ Everything is saved as JSON in `data/` as soon as you confirm it. A file that ca
 
 ### Moving around the screens
 
-- **Menus:** type the option number. `B` always goes back.
-- **Commands:** the footer lists the commands; type the key shown bold and underlined, the first letter (`B` for Back). Without colors (`NO_COLOR`, or output that is not a terminal) the key is shown in brackets, as in `[B]ack`.
-- **Banks, prefixes, keys, cards and connections:** a menu with 1. Create, 2. Modify, 3. Delete.
-- **Templates, test messages and sequences:** a list; type an item's number to view it. Actions start with `/`: `/new`, `/modify`, `/copy`, `/delete`, or just their first letter (`/n`, `/m`, `/c`, `/d`). Long lists and long screens have pages: the footer shows `< Page 1/3 >`, and `>` and `<` turn them, everywhere. `N` and `P` are only for the next and previous step of a wizard.
-- **Editors:** these are wizards, one step per screen. `N` goes to the next step, `P` to the previous one, `D` finishes, and `B` cancels without saving. Each editor ends on a review screen where you save or discard.
+Every screen takes three kinds of input:
+
+- **Numbers** pick an option of a menu or an item of a list.
+- **Actions** start with `/` and act on what the screen shows: `/new`, `/modify`, `/delete`, `/run`... The line above the footer lists them (`Actions: /New /Modify /Delete`). Upper or lower case, and the first letter is enough (`/n`, `/m`, `/d`).
+- **Commands** move you around: the footer lists them; type the key shown bold and underlined, the first letter (`B` for Back). Without colors (`NO_COLOR`, or output that is not a terminal) the key is shown in brackets, as in `[B]ack`. `B` always goes back. Long lists and long screens have pages: the footer shows `< Page 1/3 >`, and `>` and `<` turn them, everywhere.
+
+The screens of each kind work the same way:
+
+- **Banks, prefixes, keys, cards and connections:** a list; type an item's number to modify it. `/new`, `/modify <n>` and `/delete <n>` (without the number, they ask for it).
+- **Templates, test messages and sequences:** a list; type an item's number to view it, and `/modify` there to change it. `/new`, `/modify`, `/copy`, `/delete`.
+- **Editors:** these are wizards, one step per screen. `P` goes to the previous step, `N` to the next one, `D` finishes, and `B` cancels without saving. Each editor ends on a review screen: `Y` saves, `N` discards.
+- **Deleting** always asks first: `Y` deletes, `N` cancels.
 - **Renaming and deleting:** test messages name their template and their card, and sequences name their test messages. When you rename a template, a card or a test message, whatever uses it follows the new name, and the notice says how many were updated. Deleting one of them first lists what still uses it.
 
 ### Order to set things up
@@ -116,7 +123,7 @@ The repository already has one of each, so you can copy an existing item with `/
 
 ### 2. Prefixes (BINs)
 
-**2. Prefixes (BINs).** Choose a bank's FIID, then add its BINs with `A` (add) and remove them with `D` (delete). Each bank has one prefix list.
+**2. Prefixes (BINs).** Choose a bank's FIID, then add its BINs with `/add` and remove them with `/delete`. Each bank has one prefix list.
 
 ### 3. Keys (ZPKs)
 
@@ -145,7 +152,7 @@ A template says **what** a message carries. **5. Message Templates -> `/new`** h
 
 1. **Format:** `ISO`, `MDS`, `BNET` or `VISA`. This decides how the message is encoded on the wire, and which network definitions apply.
 2. **Name:** unique, for example `0200 purchase`.
-3. **MTI:** type it (`0200`), or `/s` to pick one from the list of valid MTIs.
+3. **MTI:** type it (`0200`), or `/select` to pick one from the list of valid MTIs.
 4. **Data elements:** type a DE number to add it (2–128), `/delete` to remove one, `D` when the list is complete.
 
 The bitmap is worked out from the DEs, so you never enter it.
@@ -230,7 +237,7 @@ Then **1. Connect** with it. Only one connection is open at a time, and the top 
 
 **1. Execute Tests**, then pick the group, subgroup and sequence, or `/tags` to find it by its tags, as in Test sequences. The screen shows the sequence's role, its tags and its steps. Before running you can set the **timeout** (`/timeout`): how long to wait for each response: default (30 s, or what Settings sets), custom, or none.
 
-Steps are numbered `#1`, `#2`… `R` runs it, and `R <n>` runs it `n` times (up to 10). If you are not connected yet, `C` opens Connect and comes back to the same sequence. Each step ends as:
+Steps are numbered `#1`, `#2`… `/run` runs it, and `/run <n>` runs it `n` times (up to 10). If you are not connected yet, `/connect` opens Connect and comes back to the same sequence. Each step ends as:
 
 - **Pass:** everything matches.
 - **Warning:** DEs are missing or extra, but none differs.
@@ -241,9 +248,9 @@ While a step waits, only its own message is taken. As acquirer, that is a respon
 
 **Echo requests.** An 0800 from the host that no step waits for is answered with an 0810: its own fields, with DE-39 `00`. During a run it is answered in the format of the sequence running, and the wait line counts it. Between runs it is answered in the format of the last sequence run on that connection. Before the first run there is no format yet, so it waits and is answered when the run starts. `pysim.log` notes each answer.
 
-When the run ends, `V <step>` (for example `V 2`) shows the message of that step: its MTI and DEs, with subfields broken out. On a validated step, a DE whose value differs is red, with the expected value under it, and a missing or extra DE is yellow. With `R <n>`, a run number picks the run first.
+When the run ends, `/view <step>` (for example `/view 2`) shows the message of that step: its MTI and DEs, with subfields broken out. On a validated step, a DE whose value differs is red, with the expected value under it, and a missing or extra DE is yellow. After `/run <n>`, type a run's number to see that run.
 
-To run several sequences in a row, enter `/all` in a list: on the sub-groups of a group it runs every sequence of the group, on the sequences of a sub-group every sequence of the sub-group, and on the sequences found by `/tags` every one found. The preparation screen lists them with their roles; set the timeout and press `R`. Each sequence runs once with its own role, in name order. `S` stops the batch, and the sequences after it are left *Not run*. When the batch ends, a summary shows each sequence's result: Pass, Warning, Fail, or the step that failed (`Failed: Timeout`). Enter a sequence's number to open its results, where `V <step>` also works.
+To run several sequences in a row, enter `/all` in a list: on the sub-groups of a group it runs every sequence of the group, on the sequences of a sub-group every sequence of the sub-group, and on the sequences found by `/tags` every one found. The preparation screen lists them with their roles; set the timeout and type `/run`. Each sequence runs once with its own role, in name order. `S` stops the batch, and the sequences after it are left *Not run*. When the batch ends, a summary shows each sequence's result: Pass, Warning, Fail, or the step that failed (`Failed: Timeout`). Enter a sequence's number to open its results, where `/view <step>` also works.
 
 The log of each exchange is written under `logs/<group>/<subgroup>/`. It shows the request and the response side by side, with subfields broken out.
 
@@ -287,7 +294,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
   - From a card: PAN, track 2, expiry and so on.
   - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
 - **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and both test messages and sequences can be filtered by them.
-- **Colors.** Tags show in blue; step statuses in gray (Pending, Skipped, Not run), cyan (Sent, Waiting), yellow (Cancelled) or red (Failed), and their results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); error messages in red and notices (`DE-7 added.`, `Bank saved.`) in green, on the screen itself, or on the next one when a screen closes; screen titles in bold cyan; option numbers (`1.`), commands (`[B]ack`, `[R]un Sequence`) and `/actions` in yellow; the step arrows `←` (sent) and `→` (received) in bold green, and step names in Execute in bold white. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
+- **Colors.** Tags show in blue; step statuses in gray (Pending, Skipped, Not run), cyan (Sent, Waiting), yellow (Cancelled) or red (Failed), and their results in green (Pass), yellow (Warning) or red (Fail); the connection status in green (connected), yellow (listening or connecting) or red (disconnected or failed); error messages in red and notices (`DE-7 added.`, `Bank saved.`) in green, on the screen itself, or on the next one when a screen closes; screen titles in bold cyan; option numbers (`1.`), commands (`[B]ack`, `[N]ext Step`) and `/actions` in yellow; the step arrows `←` (sent) and `→` (received) in bold green, and step names in Execute in bold white. Colors are off when the output is not a terminal or the `NO_COLOR` environment variable is set.
 - **Test sequences** chain test messages into request/response exchanges:
   - Responses are checked against what was expected: Pass, Warning (missing or extra DEs) or Fail (different MTI or values).
   - A sequence can be run up to 10 times in a row.
@@ -307,7 +314,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
 
 | Option | What it does |
 |---|---|
-| 1. Execute Tests | Pick a sequence, see its steps, choose the timeout, then run it with `R`, or `R <n>` to repeat it up to 10 times; `/all` runs a whole group, sub-group or tag search |
+| 1. Execute Tests | Pick a sequence, see its steps, choose the timeout, then run it with `/run`, or `/run <n>` to repeat it up to 10 times; `/all` runs a whole group, sub-group or tag search |
 | 2. Configure Messages/Tests | Banks, prefixes (BINs), keys (ZPKs), cards, message templates, test messages and test sequences |
 | 3. Connections | Connect as a client to a host, or listen as a server; add your own hosts under Configure |
 | 4. Settings | Screen size (16–50 rows, 80–200 columns), STAN, timeout, log level, card data masking |

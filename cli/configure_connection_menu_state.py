@@ -1,63 +1,26 @@
-# file: cli/configure_connection_menu_state.py (UPDATED)
+# file: cli/configure_connection_menu_state.py
 
-import logging
-from .State import State, draw_screen
+import copy
 
-from lib.log import trace_calls
-
-logger = logging.getLogger(__name__)
+from .manage_list_state import ManageListState
 
 
-class ConfigureConnectionMenuState(State):
+class ConfigureConnectionMenuState(ManageListState):
+    """The connections, with /New /Modify /Delete."""
+    noun, plural, breadcrumb, title = "connection", "connections", "Configure", "Configure Connections"
 
-    @trace_calls
-    def __init__(self):
-        self.error = ""
+    def items(self, context): return sorted(context.connection_manager.data, key=lambda c: c.name)
+    def label(self, context, connection): return str(connection)
+    def start_new(self, context): return context.get_state('CreateClientConnectionMenuState')
 
-    @trace_calls
-    def __eq__(self, other):
-        return isinstance(other, ConfigureConnectionMenuState)
+    def start_modify(self, context, connection):
+        context.editing_manager = context.connection_manager
+        context.editing_item_index = context.connection_manager.data.index(connection)  # index in the whole list, not the sorted one shown
+        context.active_work_in_progress = copy.deepcopy(connection)
+        return context.get_state('CreateClientConnectionMenuState')
 
-    @trace_calls
-    def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
-        """Renders the entire UI screen based on the Golden Rule specification."""
-        draw_screen(context, body_content, title=title, top_right=body_top_right_text, hint=action_hint, message=self.error, commands=commands, page_info=page_info)
-        return input(f"{prompt}").strip().lower()
-    @trace_calls
-    def handle_input(self, context):
-        logger.debug("handle_input for ConfigureConnectionMenuState")
-        context.add_breadcrumbs_menu("Configure")
-        context.add_previous_state(self)
-        
-        while True:
-            
-            title = "Configure Connections"
-            body_content = [
-                "  1. Create New Connection",
-                "  2. Modify Existing Connection",
-                "  3. Delete Existing Connection",
-            ]
-            commands = ["[B]ack"]
-            page_info = "Menu"
-            prompt = "Enter your choice: "
+    def delete_lines(self, context, connection): return [f"  You are about to delete the connection '{connection.name}'."]
 
-            choice = self._render_screen(context, title, body_content, commands, page_info, prompt)
-            self.error = ""
-
-            if choice == "1":
-                return context.get_state('CreateClientConnectionMenuState')
-                
-            elif choice == "2":
-                # --- FIX: Call the unified selector state ---
-                return context.get_state('SelectConnectionMenuState', action='modify')
-                
-            elif choice == "3":
-                # --- FIX: Call the unified selector state ---
-                return context.get_state('SelectConnectionMenuState', action='delete')
-                
-            elif choice == "b":
-                return context.back_to_previous_state()
-                
-            else:
-                self.error = "Invalid choice. Please try again."
-                continue
+    def delete(self, context, connection):
+        context.connection_manager.delete_item(connection.name, 'name')
+        context.notice = f"Connection '{connection.name}' deleted."

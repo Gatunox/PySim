@@ -188,7 +188,7 @@ class CreateKeyMenuState(State):
         
         nav_cmds = ["[Y]es (Save)", "[N]o (Discard)"]
         if not self.selected_fiid: # Only allow going back if not in modify-shortcut mode
-             nav_cmds.append("[P]rev Step")
+             nav_cmds.insert(0, "[P]rev Step")
 
         commands = nav_cmds
         page_info = "Final Confirmation"

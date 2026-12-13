@@ -1,54 +1,40 @@
-# file: cli/key_settings_menu_state.py (CREATED/UPDATED)
+# file: cli/key_settings_menu_state.py
 
-import logging
-from .State import State, draw_screen
+from .State import confirm_delete
+from .manage_list_state import ManageListState
 
-from lib.log import trace_calls
-
-logger = logging.getLogger(__name__)
+from lib.crypto import calculate_kcv
 
 
-class KeySettingsMenuState(State):
-    @trace_calls
-    def __init__(self):
-        self.error = ""
+class KeySettingsMenuState(ManageListState):
+    """The ZPKs of every FIID, with /New /Modify /Delete. A ZPK is modified by deleting it and entering it again."""
+    noun, plural, breadcrumb, title = "ZPK", "ZPKs", "Key Settings", "Manage Keys (ZPKs)"
 
-    @trace_calls
-    def __eq__(self, other):
-        return isinstance(other, KeySettingsMenuState)
+    def items(self, context):
+        return [(keys, zpk) for keys in sorted(context.key_manager.data, key=lambda k: k.fiid) for zpk in keys.zpks]
 
-    @trace_calls
-    def _render_screen(self, context, title, body_content, commands, page_info, prompt, body_top_right_text=None, action_hint=None):
-        """Renders the entire UI screen based on the Golden Rule specification."""
-        draw_screen(context, body_content, title=title, top_right=body_top_right_text, hint=action_hint, message=self.error, commands=commands, page_info=page_info)
-        return input(f"{prompt}").strip().lower()
-    @trace_calls
-    def handle_input(self, context):
-        context.add_breadcrumbs_menu("Key Settings")
-        context.add_previous_state(self)
-        
-        while True:
-            
-            title = "Key Management"
-            body_content = [
-                "  1. Add New ZPK",
-                "  2. Modify Existing ZPK",
-                "  3. Delete Existing ZPK",
-            ]
-            commands = ["[B]ack"]
-            page_info = "Menu"
-            prompt = "Enter your choice: "
+    def label(self, context, item):
+        keys, zpk = item
+        bank_name = next((b.name for b in context.bank_manager.data if b.fiid == keys.fiid), "Unknown Bank")
+        return f"FIID: {keys.fiid} ({bank_name}) - {zpk.digits} (KCV: {calculate_kcv(zpk.digits)[0]})"
 
-            choice = self._render_screen(context, title, body_content, commands, page_info, prompt)
-            self.error = ""
+    def start_new(self, context): return context.get_state('CreateKeyMenuState')
 
-            if choice == "1":
-                return context.get_state('CreateKeyMenuState')
-            elif choice == "2":
-                return context.get_state('SelectKeyMenuState', action='modify')
-            elif choice == "3":
-                return context.get_state('SelectKeyMenuState', action='delete')
-            elif choice == "b":
-                return context.back_to_previous_state()
-            else:
-                self.error = "Invalid choice. Please try again."
+    def start_modify(self, context, item):
+        keys, zpk = item
+        context.add_breadcrumbs_menu(f"FIID: {keys.fiid} - {zpk.digits}")  # the path names the key
+        confirmed = confirm_delete(context, ["  You are about to delete as the first step of modification the key:", f"  {zpk.digits}"])
+        context.pop_breadcrumbs_menu()
+        if not confirmed: return None
+        self.delete(context, item)
+        return context.get_state('CreateKeyMenuState', fiid=keys.fiid)
+
+    def delete_lines(self, context, item):
+        return ["  You are about to delete the key:", f"  {item[1].digits}"]
+
+    def delete(self, context, item):
+        keys, zpk = item
+        keys.zpks.remove(zpk)
+        if not keys.zpks: context.key_manager.data.remove(keys)
+        context.key_manager.save()
+        context.notice = "Key deleted."

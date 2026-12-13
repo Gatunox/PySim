@@ -90,3 +90,14 @@ def draw_screen(context, body, *, title=None, top_right=None, hint=None, message
     print("-" * ui.columns)
     command_str = " | ".join(filter(None, commands))
     print(paint_footer(command_str.ljust(ui.columns - len(page_info)) + page_info))
+
+
+def confirm_delete(context, body, warning="WARNING: This action cannot be undone.") -> bool:
+    """Asks on its own screen whether to delete what `body` describes: Y deletes, N (or B) cancels."""
+    error = ""
+    while True:
+        draw_screen(context, body, hint=warning, message=error, commands=["[Y]es (Delete)", "[N]o (Cancel)"], page_info="Delete Confirmation")
+        choice = input("Delete it? ").strip().lower()
+        if choice in ("y", "yes"): return True
+        if choice in ("n", "no", "b"): context.notice = "Deletion cancelled."; return False
+        error = "Enter Y to delete or N to cancel."

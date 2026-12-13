@@ -1,6 +1,6 @@
 import math
 import copy
-from .State import State, draw_screen
+from .State import State, draw_screen, confirm_delete
 from .ui import ui, paginate_blocks
 from core.models import TestSequence
 from lib.log import get_logger, trace_calls
@@ -67,7 +67,7 @@ class ConfigureSequenceMenuState(State):
             page_info = "Select Group"
             prompt = "Enter a number to select, an action, or command: "
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
-            action_hint = "Actions: /new" if not groups else "Actions: /new /modify /copy /delete /tags"
+            action_hint = "Actions: /New" if not groups else "Actions: /New /Modify /Copy /Delete /Tags"
             choice = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint=action_hint)
             self.error = ""
             if choice == "b":
@@ -121,6 +121,7 @@ class ConfigureSequenceMenuState(State):
                     for s in context.test_sequence_manager.data:
                         if s.name.startswith(prefix):
                             s.name = new_prefix + s.name[len(prefix):]
+                    context.test_sequence_manager.save()
                     self.list_page = 0
                     continue
                 elif command in ['c', 'copy']:
@@ -150,6 +151,7 @@ class ConfigureSequenceMenuState(State):
                             to_append.append(copied)
                     context.test_sequence_manager.data.extend(to_append)
                     context.test_sequence_manager.data.sort(key=lambda s: s.name)
+                    context.test_sequence_manager.save()
                     self.list_page = 0
                     continue
                 elif command in ['d', 'delete']:
@@ -159,11 +161,14 @@ class ConfigureSequenceMenuState(State):
                     selected, _ = self._get_item_from_list("Enter number of group to delete: ", groups)
                     if not selected:
                         continue
-                    confirm = input(f"Are you sure you want to delete group '{selected}' and all its contents? (y/n): ").strip().lower()
-                    if confirm != 'y':
+                    context.add_breadcrumbs_menu(selected)  # the path names the group
+                    confirmed = confirm_delete(context, [f"  You are about to delete the group '{selected}' and all its sequences."])
+                    context.pop_breadcrumbs_menu()
+                    if not confirmed:
                         continue
                     prefix = selected + "."
                     context.test_sequence_manager.data = [s for s in context.test_sequence_manager.data if not s.name.startswith(prefix)]
+                    context.test_sequence_manager.save()
                     self.list_page = 0
                     continue
                 else:
@@ -200,7 +205,7 @@ class ConfigureSequenceMenuState(State):
             page_info = "Select Subgroup"
             prompt = "Enter a number to select, an action, or command: "
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
-            action_hint = "Actions: /new" if not subgroups else "Actions: /new /modify /copy /delete"
+            action_hint = "Actions: /New" if not subgroups else "Actions: /New /Modify /Copy /Delete"
             choice = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint=action_hint)
             self.error = ""
             if choice == "b":
@@ -251,6 +256,7 @@ class ConfigureSequenceMenuState(State):
                     for s in context.test_sequence_manager.data:
                         if s.name.startswith(prefix):
                             s.name = new_prefix + s.name[len(prefix):]
+                    context.test_sequence_manager.save()
                     self.list_page = 0
                     continue
                 elif command in ['c', 'copy']:
@@ -280,6 +286,7 @@ class ConfigureSequenceMenuState(State):
                             to_append.append(copied)
                     context.test_sequence_manager.data.extend(to_append)
                     context.test_sequence_manager.data.sort(key=lambda s: s.name)
+                    context.test_sequence_manager.save()
                     self.list_page = 0
                     continue
                 elif command in ['d', 'delete']:
@@ -289,11 +296,14 @@ class ConfigureSequenceMenuState(State):
                     selected, _ = self._get_item_from_list("Enter number of subgroup to delete: ", subgroups)
                     if not selected:
                         continue
-                    confirm = input(f"Are you sure you want to delete subgroup '{selected}' and all its contents? (y/n): ").strip().lower()
-                    if confirm != 'y':
+                    context.add_breadcrumbs_menu(selected)  # the path names the subgroup
+                    confirmed = confirm_delete(context, [f"  You are about to delete the subgroup '{selected}' and all its sequences."])
+                    context.pop_breadcrumbs_menu()
+                    if not confirmed:
                         continue
                     prefix = f"{self.current_group}.{selected}."
                     context.test_sequence_manager.data = [s for s in context.test_sequence_manager.data if not s.name.startswith(prefix)]
+                    context.test_sequence_manager.save()
                     self.list_page = 0
                     continue
                 else:
@@ -328,7 +338,7 @@ class ConfigureSequenceMenuState(State):
             page_info = "Select Sequence"
             prompt = "Enter a number to view, an action, or command: "
             pagination_text = f"Page {self.list_page + 1}/{total_pages}" if total_pages > 1 else ""
-            action_hint = "Actions: /new" if not sequences else "Actions: /new /modify /copy /delete"
+            action_hint = "Actions: /New" if not sequences else "Actions: /New /Modify /Copy /Delete"
             choice = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint=action_hint)
             self.error = ""
             if choice == "b":
@@ -427,7 +437,7 @@ class ConfigureSequenceMenuState(State):
             commands = ["< >" if total_pages > 1 else "", "[B]ack"]
             choice = self._render_screen(context, f"Tags: {paint(', '.join(tags), 'blue')}", body, commands, "Find by Tags",
                                          "Enter a number to view, an action, or command: ", body_top_right_text=pagination_text,
-                                         action_hint="Actions: /tags (new search)")
+                                         action_hint="Actions: /Tags (new search)")
             self.error = ""
             if choice == "b":
                 return None
@@ -476,16 +486,16 @@ class ConfigureSequenceMenuState(State):
             body.extend([paint_arrow(f"    #{i+1}. {step_label(step, sequence.role, context.test_message_manager.data, context.message_template_manager.data)}"[:ui.columns])
                          for i, step in enumerate(steps_on_page, start=start)])
             nav_cmds = ["< >"] if total_pages > 1 else []
-            commands = [" | ".join(nav_cmds), "[M]odify | [B]ack"]
+            commands = [" | ".join(nav_cmds), "[B]ack"]
             page_info = "View Mode"
-            prompt = "Enter command: "
+            prompt = "Enter action or command: "
             pagination_text = f"Page {self.view_page + 1}/{total_pages}" if total_pages > 1 else ""
-            choice = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text).lower()
+            choice = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint="Actions: /Modify").lower()
             self.error = ""
             if choice in ['b', 'back']:
                 self.view_page = 0  # Reset view page on exit
                 return None
-            if choice in ['m', 'modify']:
+            if choice in ['/m', '/modify']:
                 self.view_page = 0
                 return 'modify'
             if choice in ['<', 'prev'] and self.view_page > 0:

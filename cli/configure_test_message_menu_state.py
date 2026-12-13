@@ -123,16 +123,16 @@ class ConfigureTestMessageMenuState(State):
                 body.append(display_elements[key])
 
             nav_cmds = ["< >"] if total_pages > 1 else []
-            commands = [" | ".join(nav_cmds), "[M]odify | [B]ack"]
+            commands = [" | ".join(nav_cmds), "[B]ack"]
             page_info = "View Mode"
-            prompt = "Enter command: "
+            prompt = "Enter action or command: "
             pagination_text = f"Page {self.view_page + 1}/{total_pages}" if total_pages > 1 else ""
-            choice = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text).lower()
+            choice = self._render_screen(context, title, body, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint="Actions: /Modify").lower()
             self.error = ""
             if choice in ['b', 'back']:
                 self.view_page = 0  # Reset view page on exit
                 return None
-            if choice in ['m', 'modify']:
+            if choice in ['/m', '/modify']:
                 self.view_page = 0
                 return 'modify'
             if choice in ['<', 'prev'] and self.view_page > 0:
@@ -195,19 +195,16 @@ class ConfigureTestMessageMenuState(State):
             body_content = []
             if not test_messages:
                 body_content.append("\n No test messages have all these tags." if self.tag_filter else "\n No test messages exist.")
-                action_hint = "Actions: /new /tags" if self.tag_filter else "Actions: /new"
+                action_hint = "Actions: /New /Tags" if self.tag_filter else "Actions: /New"
             else:
                 body_content.extend(pages[self.test_message_list_page])
-                action_hint = "Actions: /new /modify /copy /delete /tags"
+                action_hint = "Actions: /New /Modify /Copy /Delete /Tags"
             pagination_text = f"Page {self.test_message_list_page + 1}/{total_pages}" if total_pages > 1 else ""
-            nav_cmds = []
-            if self.test_message_list_page > 0: nav_cmds.append("<")
-            if self.test_message_list_page < total_pages - 1: nav_cmds.append(">")
-            commands = [" ".join(nav_cmds), "[B]ack"]
+            commands = ["< >" if total_pages > 1 else None, "[B]ack"]
             page_info = "Menu"
             prompt = "Enter a number to view, an action, or command: "
             if selecting:  # only picking: no actions that leave this list
-                action_hint, prompt = "Actions: /tags", "Enter the number of the message to add, an action, or command: "
+                action_hint, prompt = "Actions: /Tags", "Enter the number of the message to add, an action, or command: "
             choice = self._render_screen(context, title, body_content, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint=action_hint).lower()
             self.error = ""
             if choice == 'b':
