@@ -516,7 +516,7 @@ class CreateTestMessageState(State):
             body = []
             for i, sf in enumerate(layout.all_subfields[start:start + ui.page_size(9)], start=start + 1):
                 length = f"{sf.data_type} {sf.length_type} {sf.length}" if sf.length_type != "fixed" else f"{sf.data_type} {sf.length}"
-                label = f"    {i}. {sf.id:<4} {sf.name[:24]:<24} ({length})"
+                label = f"    {i}. {sf.id:<4} {sf.name[:24]:<24} {'(' + length + ')':<14}"
                 body.append(f"{label} - {self._subfield_display(sf.id, values, kinds)}"[:ui.columns])
             body.extend(["", f"  Value: [{self._subfields_preview(layout, values, kinds, de_num)}]"[:ui.columns]])
             pagination_text = f"Page {page + 1}/{total_pages}" if total_pages > 1 else ""

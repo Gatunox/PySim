@@ -24,6 +24,14 @@ A purchase and its reversal, run against the [host simulator](#the-host-simulato
 
 ![The elements of a test message and where each value comes from](docs/images/test-message.png)
 
+**Subfield layouts**, made per network and DE in Configure: how a DE such as DE-48 or DE-126 is split (positional, bitmap or tokens).
+
+![The subfield layouts of each network and DE](docs/images/subfield-layouts.png)
+
+**A DE built from subfields**: each subfield takes its value like a DE, here a random terminal type, the merchant reference copied from the request and a fixed channel.
+
+![The subfields of DE-48 in a response test message, with RANDOM, COPY and FIXED contents](docs/images/subfields.png)
+
 <br>
 
 ## Quick start
