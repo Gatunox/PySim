@@ -28,6 +28,10 @@ A purchase and its reversal, run against the [host simulator](#the-host-simulato
 
 ![The format step of a template being modified, with the current format](docs/images/template-format.png)
 
+**Test messages filtered** by format (`/format`) and tags (`/tags`) together; the title shows both filters.
+
+![The test messages of the ISO format that carry the tag TEMP](docs/images/test-message-filter.png)
+
 **A test message**: where each element takes its value from (fixed, from the card, or calculated when it is sent).
 
 ![The elements of a test message and where each value comes from](docs/images/test-message.png)
