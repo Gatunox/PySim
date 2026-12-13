@@ -92,6 +92,21 @@ def draw_screen(context, body, *, title=None, top_right=None, hint=None, message
     print(paint_footer(command_str.ljust(ui.columns - len(page_info)) + page_info))
 
 
+def ask_format_filter(context, noun: str, current: str, formats: list) -> str | None:
+    """The format a list is filtered by: one of `formats` (the networks, with how many of the `noun` each has),
+    '' for all of them (an empty line), or None when left with Back."""
+    body = [f"  Current: {current or 'All formats'}", ""]
+    body += [f"    {i}. {name:<5} ({count} {noun}{'' if count == 1 else 's'})" for i, (name, count) in enumerate(formats, start=1)]
+    error = ""
+    while True:
+        draw_screen(context, body, title=f"Filter {noun.title()}s by Format", message=error, commands=["[B]ack"], page_info="Filter by Format")
+        choice = input("Enter a number (Enter shows all): ").strip().lower()
+        if choice == "b": return None
+        if choice == "": return ""
+        if choice.isdigit() and 1 <= int(choice) <= len(formats): return formats[int(choice) - 1][0]
+        error = f"Enter a number from 1 to {len(formats)}."
+
+
 def confirm_delete(context, body, warning="WARNING: This action cannot be undone.") -> bool:
     """Asks on its own screen whether to delete what `body` describes: Y deletes, N (or B) cancels."""
     error = ""

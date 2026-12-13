@@ -1,12 +1,12 @@
 import math
 import copy
-from .State import State, draw_screen
+from .State import State, draw_screen, ask_format_filter
 from .ui import ui
 from .create_test_message_state import CreateTestMessageState
 from core.models import TestMessage
 from core.types import TestCaseValueType
 from lib.log import get_logger, trace_calls
-from lib.definitions import get_definitions
+from lib.definitions import get_definitions, NETWORKS
 from lib.colors import paint_from
 from lib.tags import parse_tags, all_tags, wrap_with_tags, fit_tag_lines
 
@@ -21,6 +21,7 @@ class ConfigureTestMessageMenuState(State):
         self._reset_state()
         self.select_mode = False  # set by a sequence's /add: a number picks the message and goes back with it
         self.tag_filter = []  # only messages with all these tags are listed; kept while you edit them
+        self.format_filter = ""  # and only those whose template has this format
 
     def _reset_state(self):
         self.error = ""
@@ -163,6 +164,18 @@ class ConfigureTestMessageMenuState(State):
         pages.append(page)
         return pages
 
+    def _formats(self, context) -> dict:
+        """Each template's format, by template name."""
+        return {t.name: t.message_format for t in context.message_template_manager.data}
+
+    def _ask_format_filter(self, context):
+        """Sets the format the list is filtered by; an empty line shows every format again."""
+        formats = self._formats(context)
+        counts = [(name, sum(formats.get(t.template_name) == name for t in context.test_message_manager.data)) for name in NETWORKS]
+        chosen = ask_format_filter(context, "test message", self.format_filter, counts)
+        if chosen is not None:
+            self.format_filter, self.test_message_list_page = chosen, 0
+
     def _ask_tag_filter(self, context):
         """Sets the tags the list is filtered by; an empty line shows every test message again."""
         body = ["  Tags in use:", ""] + fit_tag_lines("    ", all_tags(context.test_message_manager.data), ui.columns, ui.rows - 2 - 2 - 2)
@@ -190,25 +203,29 @@ class ConfigureTestMessageMenuState(State):
         self._reset_state()
         selecting, self.select_mode = self.select_mode, False
         while True:
-            test_messages = sorted((t for t in context.test_message_manager.data if set(self.tag_filter) <= set(t.tags)), key=lambda t: t.name)
+            formats = self._formats(context)
+            test_messages = sorted((t for t in context.test_message_manager.data if set(self.tag_filter) <= set(t.tags)
+                                    and (not self.format_filter or formats.get(t.template_name) == self.format_filter)), key=lambda t: t.name)
             heading = "Select Test Message" if selecting else "Manage Test Messages"
+            if self.format_filter: heading += f" - {self.format_filter}"
             title = paint_from(f"{heading} - Tags: {', '.join(self.tag_filter)}"[:ui.columns], len(f"{heading} - Tags: "), "blue") if self.tag_filter else heading
+            filtered = bool(self.tag_filter or self.format_filter)
             pages = self._list_pages(context, test_messages)
             total_pages = len(pages)
             self.test_message_list_page = min(self.test_message_list_page, total_pages - 1)
             body_content = []
             if not test_messages:
-                body_content.append("\n No test messages have all these tags." if self.tag_filter else "\n No test messages exist.")
-                action_hint = "Actions: /New /Tags" if self.tag_filter else "Actions: /New"
+                body_content.append("\n No test messages match these filters." if filtered else "\n No test messages exist.")
+                action_hint = "Actions: /New /Format /Tags" if filtered else "Actions: /New"
             else:
                 body_content.extend(pages[self.test_message_list_page])
-                action_hint = "Actions: /New /Modify /Copy /Delete /Tags"
+                action_hint = "Actions: /New /Modify /Copy /Delete /Format /Tags"
             pagination_text = f"Page {self.test_message_list_page + 1}/{total_pages}" if total_pages > 1 else ""
             commands = ["< >" if total_pages > 1 else None, "[B]ack"]
             page_info = "Menu"
             prompt = "Enter a number to view, an action, or command: "
             if selecting:  # only picking: no actions that leave this list
-                action_hint, prompt = "Actions: /Tags", "Enter the number of the message to add, an action, or command: "
+                action_hint, prompt = "Actions: /Format /Tags", "Enter the number of the message to add, an action, or command: "
             choice = self._render_screen(context, title, body_content, commands, page_info, prompt, body_top_right_text=pagination_text, action_hint=action_hint).lower()
             self.error = ""
             if choice == 'b':
@@ -221,8 +238,11 @@ class ConfigureTestMessageMenuState(State):
                 continue
             if choice.startswith('/'):
                 command = choice[1:]
-                if selecting and command not in ['t', 'tags']:
+                if selecting and command not in ['t', 'tags', 'f', 'format']:
                     self.error = f"Unknown command '{choice}'"; continue
+                if command in ['f', 'format']:
+                    self._ask_format_filter(context)
+                    continue
                 if command in ['t', 'tags']:
                     self._ask_tag_filter(context)
                     continue

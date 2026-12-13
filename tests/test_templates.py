@@ -48,19 +48,39 @@ class TestTemplateEditor(unittest.TestCase):
         self.assertEqual((ctx.saved[0].name, ctx.saved[0].message_format), ("visa purchase copy", "VISA"))
 
 
+@mock.patch.object(importlib.import_module("cli.State"), "draw_screen")
 @mock.patch.object(importlib.import_module("cli.configure_template_message_menu_state"), "draw_screen")
 class TestTemplateList(unittest.TestCase):
-    def test_format_filter_and_path(self, screen):
+    def test_format_filter_and_path(self, screen, filter_screen):
         ctx = fake_context([ISO_TEMPLATE, VISA_TEMPLATE])
         state = ConfigureTemplateMessageMenuState()
         with mock.patch("builtins.input", side_effect=["/format", "4", "1", "/modify"]):  # VISA; view its 1st template; modify it
             self.assertEqual(state.handle_input(ctx), "CreateMessageTemplateState")
         self.assertEqual(ctx.path, ["Message Templates"])
         self.assertEqual(ctx.editing_item_index, 1)  # the VISA template, in the whole list
-        list_screen = str(screen.call_args_list[2])
+        list_screen = str(screen.call_args_list[1])  # after the filter screen
+        self.assertIn("1. ISO   (1 message template)", str(filter_screen.call_args))
         self.assertIn("Manage Message Templates - VISA", list_screen)
         self.assertNotIn("0200 - purchase'", list_screen)
         self.assertIn("/Format", list_screen)
+
+
+@mock.patch.object(importlib.import_module("cli.State"), "draw_screen")
+@mock.patch.object(importlib.import_module("cli.configure_test_message_menu_state"), "draw_screen")
+class TestTestMessageFormatFilter(unittest.TestCase):
+    def test_format_and_tags_together(self, screen, _):
+        from cli.configure_test_message_menu_state import ConfigureTestMessageMenuState
+        messages = [TestMessage("iso buy", "purchase", tags=["BUY"]), TestMessage("visa buy", "visa purchase", tags=["BUY"]),
+                    TestMessage("visa other", "visa purchase")]
+        ctx = fake_context([ISO_TEMPLATE, VISA_TEMPLATE], messages)
+        state = ConfigureTestMessageMenuState()
+        with mock.patch("builtins.input", side_effect=["/format", "4", "/tags", "BUY", "b"]):  # VISA, then the tag BUY
+            state.handle_input(ctx)
+        body = lambda call: " ".join(call.args[1])
+        self.assertEqual(screen.call_args_list[1].kwargs["title"], "Manage Test Messages - VISA")
+        self.assertEqual(body(screen.call_args_list[1]), " 1. VISA - 0200 - visa buy [BUY]  2. VISA - 0200 - visa other")
+        self.assertEqual(screen.call_args_list[-1].kwargs["title"], "Manage Test Messages - VISA - Tags: BUY")
+        self.assertEqual(body(screen.call_args_list[-1]), " 1. VISA - 0200 - visa buy [BUY]")
 
 
 if __name__ == "__main__":

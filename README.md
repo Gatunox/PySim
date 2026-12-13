@@ -188,7 +188,7 @@ A test message says **how each DE of a template is filled**. **6. Test Messages 
 
 Lists show each test message's and each sequence's tags after its name, on up to three lines; the ones that do not fit are summed up as `+N tags`. A sequence's tags are those of its test messages.
 
-In the test message list, `/tags` filters it: only the test messages with all the tags typed are listed, and the title shows the filter. The filter stays while you modify messages, and Enter on an empty line shows every test message again. It also applies when you pick a test message to add to a sequence.
+In the test message list, `/tags` filters it: only the test messages with all the tags typed are listed, and the title shows the filter. The filter stays while you modify messages, and Enter on an empty line shows every test message again. It also applies when you pick a test message to add to a sequence. `/format` filters by the format of each message's template (`ISO`, `MDS`, `BNET` or `VISA`), alone or together with the tags; Enter on an empty line shows every format again.
 
 In each DE's screen, `/Content` chooses where the value comes from. A DE only offers the contents allowed for it:
 

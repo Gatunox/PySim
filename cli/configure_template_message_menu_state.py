@@ -1,7 +1,7 @@
 # file: cli/configure_template_message_menu_state.py
 import math
 import copy
-from .State import State, draw_screen, confirm_delete
+from .State import State, draw_screen, confirm_delete, ask_format_filter
 from .ui import ui
 
 from core.models import MessageTemplate
@@ -110,17 +110,9 @@ class ConfigureTemplateMessageMenuState(State):
     def _ask_format_filter(self, context):
         """Sets the format the list is filtered by; an empty line shows every template again."""
         counts = [(name, sum(t.message_format == name for t in context.message_template_manager.data)) for name in NETWORKS]
-        body = [f"  Current: {self.format_filter or 'All formats'}", ""]
-        body += [f"    {i}. {name:<5} ({count} template{'' if count == 1 else 's'})" for i, (name, count) in enumerate(counts, start=1)]
-        while True:
-            choice = self._render_screen(context, "Filter Message Templates by Format", body, ["[B]ack"], "Filter by Format",
-                                         "Enter a number (Enter shows all): ").strip().lower()
-            if choice == "b": return
-            if choice == "": self.format_filter = ""; break
-            if choice.isdigit() and 1 <= int(choice) <= len(NETWORKS): self.format_filter = NETWORKS[int(choice) - 1]; break
-            self.error = f"Enter a number from 1 to {len(NETWORKS)}."
-        self.error = ""
-        self.template_list_page = 0
+        chosen = ask_format_filter(context, "message template", self.format_filter, counts)
+        if chosen is not None:
+            self.format_filter, self.template_list_page = chosen, 0
 
     @trace_calls
     def handle_input(self, context):
