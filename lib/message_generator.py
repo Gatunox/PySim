@@ -125,7 +125,8 @@ class MessageGenerator:
     def _resolve_value(self, de_num: int, tcv: TestCaseValue, stan: str) -> str:
         value_type = tcv.value_type
 
-        if value_type == TestCaseValueType.FIXED or value_type == TestCaseValueType.FROM_CARD:
+        if value_type in (TestCaseValueType.FIXED, TestCaseValueType.FROM_CARD, TestCaseValueType.ZEROS,
+                          TestCaseValueType.BLANKS, TestCaseValueType.SEQUENCE):  # fills keep the value made when chosen
             return tcv.value
         
         elif value_type == TestCaseValueType.CALCULATED:

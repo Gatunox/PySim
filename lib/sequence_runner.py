@@ -6,7 +6,8 @@ from .iso_message import ISOMessage
 
 # Value types whose expected value is known in advance; other types (CALCULATED, RANDOM) are only checked for presence.
 COMPARED_VALUE_TYPES = {TestCaseValueType.FIXED, TestCaseValueType.FROM_CARD, TestCaseValueType.COPY,
-                        TestCaseValueType.INCREMENT, TestCaseValueType.SUBFIELDS}
+                        TestCaseValueType.INCREMENT, TestCaseValueType.SUBFIELDS, TestCaseValueType.ZEROS,
+                        TestCaseValueType.BLANKS, TestCaseValueType.SEQUENCE}
 
 
 # Wildcard steps: they go after a request step and stand for its response.

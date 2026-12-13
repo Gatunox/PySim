@@ -25,7 +25,8 @@ class TestDefinitions(unittest.TestCase):
         self.assertEqual(self.defs.element(48), ["Additional data (network)", "ans", "...", 10])
         self.assertEqual(self.defs.element(2), iso_definitions.iso_data_element_definitions[2])
         self.assertEqual(self.defs.iso_message_types, iso_definitions.iso_message_types)
-        self.assertEqual(self.defs.value_type_permissions(62), [TestCaseValueType.FIXED, TestCaseValueType.SUBFIELDS])
+        self.assertEqual(self.defs.value_type_permissions(62), [TestCaseValueType.FIXED, TestCaseValueType.SUBFIELDS,  # then the fills of ans
+                                                                TestCaseValueType.ZEROS, TestCaseValueType.BLANKS, TestCaseValueType.SEQUENCE])
         self.assertEqual(self.defs.value_type_permissions(48), ISO.value_type_permissions(48))
 
     def test_nested_tables_merge_per_entry(self):

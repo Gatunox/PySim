@@ -19,6 +19,9 @@ class TestCaseValueType(Enum):
     RANDOM = 4
     FROM_CARD = 5
     SUBFIELDS = 6
+    ZEROS = 7      # lib/fill.py: the DE filled to its length
+    BLANKS = 8
+    SEQUENCE = 9
 
 class CardType(Enum):
     VISA = "V"

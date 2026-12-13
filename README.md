@@ -182,12 +182,16 @@ In each DE's screen, `/Content` chooses where the value comes from. A DE only of
 | `RANDOM` | a random number of the DE's length | 37 |
 | `CARD` | from the card picked for DE-2 | 2, 14, 35, 40, 45, 36 |
 | `SUBFIELDS` | built from subfields; DE-48, DE-63 and DE-126 only | 48, 63, 126 |
+| `ZEROS` | all zeros (`000000`) | 4, 37, 41 |
+| `BLANKS` | all spaces | 41, 43 |
+| `SEQUENCE` | `1234567890...` in numeric DEs, `ABCDEF...` in the rest | 4, 37, 43 |
 
 - **CARD:** choosing a card for DE-2 (`/Select`) fills every card DE the template has. If the template has DE-55 and the card is a chip card, DE-55 is set to `CALCULATED`, and if it has DE-52 and the card has a PIN, so is DE-52.
 - **DE-52 (PIN block):** `CALCULATED` puts the card's PIN in an ISO format 0 PIN block, encrypted under a ZPK. The ZPK is found from the PAN: the prefix with the longest BIN the PAN starts with gives the FIID, and that FIID's last ZPK added in Keys is used. A card without a PIN, or a PAN with no BIN or ZPK, stops the step with an error that says which one is missing. As `FIXED`, DE-52 takes 16 hex digits.
+- **ZEROS, BLANKS, SEQUENCE:** they fill the DE's whole length, and a variable DE up to its maximum. A DE only offers the ones its type takes: numeric DEs take no blanks, and DE-35 (track 2) takes none. They are not offered for the bitmap, DE-52 or DE-55.
 - **SUBFIELDS:** `/Layout` picks one of the layouts declared for that DE in the network's definitions, then `/Subfields` (or `/sf`) fills each subfield.
 
-For a **response** test message, the values are what you expect to receive. When a sequence runs, `FIXED`, `CARD`, `COPY`, `INCREMENT` and `SUBFIELDS` values are compared one by one. `CALCULATED` and `RANDOM` values are only checked to be there.
+For a **response** test message, the values are what you expect to receive. When a sequence runs, `FIXED`, `CARD`, `COPY`, `INCREMENT`, `SUBFIELDS`, `ZEROS`, `BLANKS` and `SEQUENCE` values are compared one by one. `CALCULATED` and `RANDOM` values are only checked to be there.
 
 ### 7. Test sequences
 
@@ -291,6 +295,7 @@ It also shows where to report bugs and the app version (the checkout's last comm
   - `COPY`: taken from the request.
   - `INCREMENT`: the request's value plus one.
   - `RANDOM`: a random value.
+  - `ZEROS`, `BLANKS`, `SEQUENCE`: all zeros, all spaces, or `1234567890...` / `ABCDEF...`, the DE's whole length.
   - From a card: PAN, track 2, expiry and so on.
   - `SUBFIELDS`: for DE-48, DE-63 and DE-126, pick one of the DE's layouts (positional, bitmap or BASE24 / custom tokens) and fill each subfield.
 - **Tags.** Test messages carry tags (`COMPRA`, `EMV`, `NO PRESENCIAL`...), and both test messages and sequences can be filtered by them.

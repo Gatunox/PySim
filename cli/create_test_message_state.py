@@ -6,6 +6,7 @@ from core.models import TestMessage, TestCaseValue, TestCaseValueType
 from lib.definitions import get_definitions
 from lib.log import get_logger, trace_calls
 from lib import subfields
+from lib.fill import fill, FILL_TYPES
 from lib.colors import paint
 from lib.tags import edit_tags, all_tags, fit_tag_lines
 from lib.references import test_message_users, used_by_lines
@@ -328,6 +329,9 @@ class CreateTestMessageState(State):
             4: TestCaseValueType.INCREMENT,
             5: TestCaseValueType.RANDOM,
             6: TestCaseValueType.SUBFIELDS,
+            7: TestCaseValueType.ZEROS,
+            8: TestCaseValueType.BLANKS,
+            9: TestCaseValueType.SEQUENCE,
         }
         has_select = de_num in [2, 18, 19, 49, 50, 51]
         is_subfields = current_tcv.value_type == TestCaseValueType.SUBFIELDS
@@ -400,8 +404,11 @@ class CreateTestMessageState(State):
                             value_type_num = int(choice)
                             for num, name in valid_options:
                                 if value_type_num == num:
-                                    new_tcv = current_tcv if type_options.get(num) == current_tcv.value_type == TestCaseValueType.SUBFIELDS \
-                                        else TestCaseValue(value_type=type_options.get(num))
+                                    new_type = type_options.get(num)
+                                    new_tcv = current_tcv if new_type == current_tcv.value_type == TestCaseValueType.SUBFIELDS \
+                                        else TestCaseValue(value_type=new_type)
+                                    if new_type in FILL_TYPES:
+                                        new_tcv.value = fill(new_type, data_type, max_length)
                                     self.temp_data["element_values"][de_num] = new_tcv
                                     if new_tcv.value_type == TestCaseValueType.SUBFIELDS:
                                         self._configure_element(context, de_num, new_tcv, template)  # shows /Subfields

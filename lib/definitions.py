@@ -14,6 +14,7 @@ using the same names as iso_definitions:
 from functools import cache
 
 from core.models import SubfieldDef, SubfieldLayout
+from .fill import fill_types
 from . import iso_definitions, visa_definitions, mds_definitions, bnet_definitions
 
 NETWORK_MODULES = {"VISA": visa_definitions, "MDS": mds_definitions, "BNET": bnet_definitions}
@@ -54,7 +55,10 @@ class Definitions:
         return self.iso_data_element_definitions.get(de_num)
 
     def value_type_permissions(self, de_num: int) -> list:
-        return self.iso_element_value_type_permissions.get(de_num, self.DEFAULT_VALUE_TYPE_PERMISSIONS)
+        """The contents a DE allows: its own list, plus the fills its data type takes (lib/fill.py)."""
+        element = self.element(de_num)
+        fills = fill_types(de_num, element[1]) if element else []
+        return self.iso_element_value_type_permissions.get(de_num, self.DEFAULT_VALUE_TYPE_PERMISSIONS) + fills
 
     def layouts(self, de_num: int) -> list[SubfieldLayout]:
         """The subfield layouts a DE can use, in the order they are declared."""
