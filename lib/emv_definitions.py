@@ -4,7 +4,6 @@
 # making it easy to update or expand card scheme information.
 
 # Represents a choice for Card Type selection. (Display Name, Enum Value)
-# file: lib/emv_definitions.py (CORRECTED)
 
 # This file contains EMV-related constants and definitions.
 # Format: (Display Name, CardType Char, AID, App Name)

@@ -1,5 +1,3 @@
-# file: lib/iso_message.py (CORRECTED)
-
 import logging
 import random
 from datetime import datetime, timezone

@@ -1,5 +1,3 @@
-# file: cli/select_connection_menu_state.py (CORRECTED)
-
 import logging
 import math
 from .State import State, draw_screen
@@ -53,7 +51,6 @@ class SelectConnectionMenuState(State):
                     if self.action == 'connect':
                         context.disconnect()
                         context.connect(connection)
-                        # --- THE FIX: Immediately return to the previous state (ConnectionMenuState) ---
                         return context.back_to_previous_state()
                 else: self.error = "Invalid selection number."
             except ValueError: self.error = "Invalid command."

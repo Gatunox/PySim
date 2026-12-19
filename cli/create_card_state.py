@@ -1,5 +1,3 @@
-# file: cli/create_card_state.py (CORRECTED)
-
 import math
 from .State import State, draw_screen, page_nav
 from .ui import ui
@@ -164,7 +162,7 @@ class CreateCardState(State):
         if self.field_index < len(self.dynamic_fields) - 1: nav_group.append("[N]ext Field")
         
         commands = [" | ".join(nav_group) if nav_group else None]
-        # --- THE FIX: Only show [S]kip when creating, not when editing ---
+        # Only show [S]kip when creating, not when editing
         if optional and not self.is_editing:
             commands.append("[S]kip")
         if self.is_editing:

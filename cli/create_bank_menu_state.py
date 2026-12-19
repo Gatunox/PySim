@@ -1,5 +1,3 @@
-# file: cli/create_bank_menu_state.py (CORRECTED)
-
 from .State import State, draw_screen
 
 from core.models import Bank
@@ -118,7 +116,7 @@ class CreateBankMenuState(State):
         
         value = choice if choice else current_val
         
-        # --- THE FIX: Check for empty value first ---
+        # Check for empty value first
         if not value.strip():
             self.error = "FIID cannot be empty."
             return None

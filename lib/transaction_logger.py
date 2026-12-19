@@ -1,5 +1,3 @@
-# file: lib/transaction_logger.py (CORRECTED)
-
 import logging
 import os
 import sys

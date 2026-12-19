@@ -27,5 +27,5 @@ class MessageGenerationError(Exception):
         """
         Returns the user-friendly message for display on the screen.
         """
-        # --- THE FIX: Return only the short message for a more concise error. ---
+        # Return only the short message for a more concise error
         return self.short_message

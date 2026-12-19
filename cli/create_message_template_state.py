@@ -1,5 +1,3 @@
-# file: cli/create_message_template_state.py (CORRECTED)
-
 import math
 from .State import State, draw_screen, page_nav
 from .ui import ui

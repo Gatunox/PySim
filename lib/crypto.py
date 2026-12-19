@@ -1,5 +1,3 @@
-# file: lib/crypto.py (CORRECTED)
-
 from . import des
 from binascii import hexlify, unhexlify
 import logging

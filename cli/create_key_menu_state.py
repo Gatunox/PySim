@@ -17,7 +17,7 @@ class CreateKeyMenuState(State):
     @trace_calls
     def __init__(self, fiid: str = None):
         self._reset_state()
-        # --- THE FIX: Accept an optional pre-selected FIID ---
+        # Accept an optional pre-selected FIID
         if fiid:
             self.selected_fiid = fiid
             self.page = 1 # Skip the FIID selection page
@@ -125,7 +125,7 @@ class CreateKeyMenuState(State):
 
     @trace_calls
     def _page_get_zpk(self, context):
-        # --- THE FIX: Dynamic title based on context ---
+        # Dynamic title based on context
         step_num = "1" if self.selected_fiid else "2"
         total_steps = "1" if self.selected_fiid else "2"
         title = f"Step {step_num} of {total_steps}: Enter ZPK"
@@ -133,7 +133,7 @@ class CreateKeyMenuState(State):
         kcv_display = f"(KCV: {self.kcv})" if self.kcv else ""
         body = [f"  FIID: {self.selected_fiid}", f"  ZPK:  {self.new_zpk_value} {kcv_display}"]
         
-        # --- THE FIX: Only show 'Prev Step' if it's possible ---
+        # Only show 'Prev Step' if it's possible
         nav_cmds = []
         if not self.selected_fiid:
             nav_cmds.append("[P]rev Step")

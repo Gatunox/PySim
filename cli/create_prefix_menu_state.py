@@ -1,5 +1,3 @@
-# file: cli/create_prefix_menu_state.py (CORRECTED)
-
 from .State import State, draw_screen
 
 from core.models import Prefix, BINValue
@@ -122,7 +120,6 @@ class CreatePrefixMenuState(State):
 
         action_hint = "Actions: /Add /Delete (BIN)"
         prev_command = "[P]rev Step" if not self.is_editing else None
-        # --- THE FIX: Added [B]ack (Cancel) to the commands ---
         commands = [cmd for cmd in [prev_command, "[D]one", "[B]ack (Cancel)"] if cmd]
 
         page_info = "Manage BINs"
