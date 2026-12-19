@@ -67,3 +67,19 @@ class TestManageList(unittest.TestCase):
         ctx = fake_context([bank("Alpha", "0001")])
         self.assertEqual(self.run_screen(ctx, "/modify 5", "b"), "previous")
         self.assertIn("Enter a number from 1 to 1.", str(list_screen.call_args))
+
+
+class TestBankFiid(unittest.TestCase):
+    def test_the_fiid_must_be_four_digits(self):
+        from cli.create_bank_menu_state import CreateBankMenuState
+        ctx = fake_context([bank("Alpha", "0001")])
+        state = CreateBankMenuState()
+        state.temp_data, state.page = {"name": "Beta", "fiid": ""}, 1
+        for value, error in [("n", "FIID 'n' must be 4 digits."), ("12a4", "FIID '12a4' must be 4 digits."),
+                             ("0001", "The FIID '0001' is already in use.")]:
+            with mock.patch.object(state, "_render_screen", return_value=value):
+                state._page_get_fiid(ctx)
+            self.assertEqual((state.error, state.page, state.temp_data["fiid"]), (error, 1, ""))
+        with mock.patch.object(state, "_render_screen", return_value="0002"):
+            state._page_get_fiid(ctx)
+        self.assertEqual((state.error, state.page, state.temp_data["fiid"]), ("", 2, "0002"))

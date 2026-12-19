@@ -124,7 +124,8 @@ class CreateBankMenuState(State):
             return None
 
         try:
-            is_valid_fiid_length(value)
+            if not (value.isdigit() and is_valid_fiid_length(value)):
+                raise ValueError(f"FIID '{value}' must be 4 digits.")
             
             original_fiid = ""
             if self.is_editing:
