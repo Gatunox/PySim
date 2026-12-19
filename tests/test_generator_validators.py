@@ -88,7 +88,11 @@ class TestValidators(unittest.TestCase):
         future = f"{(datetime.now().year + 2) % 100:02d}12"
         self.assertTrue(v.is_valid_expiry(future))
         self.assertRejects(v.is_valid_expiry, "2013", "Invalid month")
-        self.assertRejects(v.is_valid_expiry, f"{(datetime.now().year - 1) % 100:02d}12", "expired")
+        self.assertTrue(v.is_valid_expiry(f"{(datetime.now().year - 1) % 100:02d}12"))  # expired cards are tested too
+        self.assertTrue(v.is_expired(f"{(datetime.now().year - 1) % 100:02d}12"))
+        self.assertFalse(v.is_expired(future))
+        from lib.colors import paint_message
+        self.assertNotIn("Error", paint_message("Warning: the card expired (2401).", 80))
 
     def test_codes(self):
         self.assertTrue(v.is_valid_pos_entry_mode("051"))

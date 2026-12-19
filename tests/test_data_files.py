@@ -43,6 +43,16 @@ class TestDataFiles(unittest.TestCase):
                 with open(manager.set_aside_to) as f:
                     self.assertEqual(f.read(), bad)
 
+    def test_an_expired_card_loads(self):
+        path = os.path.join(self.dir.name, "cards.json")
+        with open("data/cards.json") as f:
+            cards = json.load(f)
+        cards[0]["expiry_date"] = "2001"
+        write_json(path, cards)
+        manager = CardManager(path)
+        manager.load()
+        self.assertEqual((len(manager.data), manager.data[0].expiry_date, manager.set_aside_to), (len(cards), "2001", None))
+
     def test_a_save_that_fails_is_reported_once(self):
         manager = BaseManager(os.path.join(self.dir.name, "no such folder", "banks.json"), Bank)
         manager.save()

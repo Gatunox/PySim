@@ -5,6 +5,7 @@ from .ui import ui
 
 from lib.emv_definitions import CARD_BRANDS
 from lib.references import card_users, used_by_lines
+from lib.validators import is_expired
 
 
 class CardSettingsMenuState(ManageListState):
@@ -12,7 +13,7 @@ class CardSettingsMenuState(ManageListState):
     noun, plural, breadcrumb, title = "card", "cards", "Manage Cards", "Manage Cards"
 
     def items(self, context): return sorted(context.card_manager.data, key=lambda c: c.name)
-    def label(self, context, card): return f"{card.name} (PAN: {card.pan})"
+    def label(self, context, card): return f"{card.name} (PAN: {card.pan})" + (" - expired" if is_expired(card.expiry_date) else "")
     def start_new(self, context): return context.get_state('CreateCardState')
 
     def start_modify(self, context, card):

@@ -68,18 +68,23 @@ def is_valid_pan(value: str) -> bool:
         raise ValueError("PAN must be 13-19 digits long.")
     return True
 
+def is_expired(value: str) -> bool:
+    """Whether a YYMM expiry date is before this month."""
+    now = datetime.now()
+    return (int(value[:2]), int(value[2:4])) < (now.year % 100, now.month)
+
+
 def is_valid_expiry(value: str) -> bool:
     """
-    Validates that an expiry date string (YYMM) is in the correct format,
-    represents a valid month, and is not in the past.
+    Validates that an expiry date string (YYMM) is in the correct format and represents a valid month.
+    A date in the past is valid: expired cards are a case to test, and a saved card expires as time goes by.
     """
     # 1. First, validate the basic format.
     if not (len(value) == 4 and value.isdigit()):
         raise ValueError("Expiry date must be in YYMM format.")
 
     try:
-        # 2. Parse the year and month from the input string.
-        card_year = int(value[0:2])
+        # 2. Parse the month from the input string.
         card_month = int(value[2:4])
     except ValueError:
         # This case is redundant if isdigit() passes, but good for safety.
@@ -87,17 +92,6 @@ def is_valid_expiry(value: str) -> bool:
 
     if not (1 <= card_month <= 12):
         raise ValueError(f"Invalid month: '{card_month}'. Must be between 01 and 12.")
-
-    now = datetime.now()
-    current_year = now.year % 100
-    current_month = now.month
-
-    if card_year < current_year:
-        raise ValueError("Card is expired (past year).")
-    
-    if card_year == current_year and card_month < current_month:
-        raise ValueError("Card is expired (past month).")
-    
     return True
 
 def is_valid_cvv(value: str) -> bool:

@@ -50,7 +50,9 @@ NOTICES = re.compile(r"(set to |updated\.|unchanged\.|added\.|deleted\.|^Added s
 
 def paint_message(message: str, width: int) -> str:
     """The message line of a screen, cut to `width`: a notice (something done: 'DE-7 added.', 'Max rows set to 20')
-    in green; an error in red, as 'Error: ...'."""
+    in green; a warning ('Warning: ...', nothing stopped) in yellow; an error in red, as 'Error: ...'."""
+    if message.startswith("Warning: "):
+        return paint(message[:width], "yellow")
     text = message.removeprefix("Error: ")
     if NOTICES.search(text):
         return paint(text[:width], "green")

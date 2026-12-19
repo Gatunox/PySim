@@ -159,7 +159,7 @@ The repository already has one of each, so you can copy an existing item with `/
 | Card Name | Unique; this is how test messages refer to the card |
 | Card Brand | Chosen from a list |
 | PAN | 13 to 19 digits |
-| Expiry | `YYMM` |
+| Expiry | `YYMM`; a past date is accepted, to test expired cards: the editor warns and the list shows the card as expired |
 | CVV | Optional (`S` skips it) |
 | Service Code | 3 digits. If it starts with `2` or `6` (chip card), the EMV fields below are asked as well |
 | Discretionary Data | Optional, digits only; its maximum length depends on the PAN |

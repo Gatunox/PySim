@@ -7,7 +7,7 @@ from .ui import ui
 from core.models import Card, CardType
 from lib.emv_definitions import CARD_BRANDS
 from lib.validators import (
-    is_valid_pan, is_valid_expiry, is_valid_cvv,
+    is_valid_pan, is_valid_expiry, is_expired, is_valid_cvv,
     is_valid_atc, is_valid_crypto_version, is_valid_hex_key,
     is_hexadecimal
 )
@@ -194,6 +194,8 @@ class CreateCardState(State):
             if validator:
                 try: validator(value_to_set)
                 except ValueError as e: self.error = str(e); return None
+            if key == 'expiry_date' and is_expired(value_to_set):  # kept: expired cards are tested too
+                self.error = f"Warning: the card expired ({value_to_set})."
             if key == 'name':
                 original_name = context.editing_manager.data[context.editing_item_index].name if self.is_editing else ""
                 other_names = [c.name for c in context.card_manager.data if c.name != original_name]
