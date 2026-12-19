@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 from core.Context import Context
 from core.data_manager import BaseManager, CardManager, take_save_error
@@ -93,6 +94,18 @@ class TestStan(unittest.TestCase):
         self.context.last_stan_date = date.today() - timedelta(days=1)
         self.assertEqual(self.context.peek_next_stan(), "000001")
         self.assertEqual(self.context.get_next_stan(), "000001")
+
+
+
+class TestCrash(unittest.TestCase):
+    def test_an_error_in_a_screen_reaches_pysim_and_the_connection_closes(self):
+        context = object.__new__(Context)  # only the main loop
+        closed = []
+        context.process_network_events, context.disconnect = lambda: None, lambda: closed.append(True)
+        context.current_state = SimpleNamespace(handle_input=lambda ctx: 1 / 0)
+        with self.assertRaises(ZeroDivisionError), self.assertLogs("core.Context", "CRITICAL"):
+            context.run()
+        self.assertEqual(closed, [True])
 
 
 if __name__ == "__main__":

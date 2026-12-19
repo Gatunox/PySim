@@ -173,6 +173,7 @@ class Context:
                 self.current_state = next_state
         except Exception as e:
             logger.critical("A fatal error occurred in the main loop: %s", e, exc_info=True)
+            raise  # for pysim.py to show it and end with an error code
         finally:
             self.disconnect()
 
