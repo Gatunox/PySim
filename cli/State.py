@@ -59,13 +59,14 @@ def draw_screen(context, body, *, title=None, top_right=None, hint=None, message
     the connection status, the path and a separator; the body (the title, if any, then the lines, with `top_right`
     at the end of the first one), padded or cut to its height; the hint and message lines; a separator and the
     footer (`commands`, with `page_info` on the right). The message is an error, or a notice of something done;
-    while there is one, the hint moves up a line. With no message, it shows (once) the context's notice, left by
-    the screen that came before. A title may be a list: its first line is the title, the rest
+    while there is one, the hint moves up a line. With no message, it shows (once) a save that failed, or else the
+    context's notice, left by the screen that came before. A title may be a list: its first line is the title, the rest
     goes under it.
     """
     from lib.colors import pad, paint_body, paint_connection, paint_footer, paint_message, paint_title
     from .ui import ui
-    message = message or getattr(context, "notice", "")
+    from core.data_manager import take_save_error
+    message = message or take_save_error() or getattr(context, "notice", "")  # a failed save before 'saved.'
     context.notice = ""
     if top_right and top_right.startswith("Page ") and "< >" in commands:  # the page goes in the footer, between < and >
         commands = [f"< {top_right} >" if command == "< >" else command for command in commands]

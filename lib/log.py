@@ -25,10 +25,10 @@ try:
     with open(CONFIG_FILE, "r") as f:
         config = json.load(f)
     saved_level = config.get("log_level", logging.INFO)
-    mask_card_data = bool(config.get("mask_card_data", False))
+    mask_card_data = bool(config.get("mask_card_data", True))
 except (FileNotFoundError, json.JSONDecodeError, KeyError):
     saved_level = logging.INFO
-    mask_card_data = False
+    mask_card_data = True  # card data stays out of the logs until you choose to see it
 
 # --- Configure logging with saved or default level ---
 logging.basicConfig(

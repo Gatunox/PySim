@@ -5,7 +5,7 @@ import unittest
 from datetime import date, timedelta
 
 from core.Context import Context
-from core.data_manager import BaseManager
+from core.data_manager import BaseManager, CardManager, take_save_error
 from core.models import Bank
 from lib.jsonfile import write_json
 
@@ -30,6 +30,24 @@ class TestDataFiles(unittest.TestCase):
         manager.save()
         with open(self.path + ".corrupt") as f:  # still there after a save
             self.assertEqual(f.read(), '[{"name": "half a sa')
+
+    def test_valid_json_of_the_wrong_shape_is_kept_apart_too(self):
+        path = os.path.join(self.dir.name, "cards.json")
+        for bad in ['{"a": 1}', '[1, 2]', '[{"nope": 1}]', '"x"']:
+            with self.subTest(bad):
+                with open(path, "w") as f:
+                    f.write(bad)
+                manager = CardManager(path)
+                manager.load()
+                self.assertEqual(manager.data, [])
+                with open(manager.set_aside_to) as f:
+                    self.assertEqual(f.read(), bad)
+
+    def test_a_save_that_fails_is_reported_once(self):
+        manager = BaseManager(os.path.join(self.dir.name, "no such folder", "banks.json"), Bank)
+        manager.save()
+        self.assertTrue(take_save_error().startswith("banks.json NOT saved: "))
+        self.assertEqual(take_save_error(), "")
 
     def test_a_missing_file_starts_empty(self):
         manager = BaseManager(self.path, Bank)

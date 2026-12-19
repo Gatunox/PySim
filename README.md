@@ -107,7 +107,7 @@ When a sequence runs as the acquirer, PySim builds each request, sends it, and c
 
 ## Configuration guide
 
-Everything is saved as JSON in `data/` as soon as you confirm it. A file that cannot be read is renamed to `<name>.corrupt` (the main menu says so) instead of being written over, and a save cut halfway never leaves a broken file.
+Everything is saved as JSON in `data/` as soon as you confirm it. A file that cannot be read (not JSON, or not the list of items it should hold) is renamed to `<name>.corrupt` (the main menu says so) instead of being written over, and a save cut halfway never leaves a broken file. A save that fails (a read-only folder, a full disk) says so on the next screen: `banks.json NOT saved: Permission denied`.
 
 ### Moving around the screens
 
@@ -315,7 +315,7 @@ Give a sequence's name, a group or a `group.subgroup` to run all its sequences, 
 - the next STAN (it starts over at 000001 each day);
 - the default timeout, the one Execute uses unless a run sets another (kept in `data/config.json`);
 - the log level (`trace`, `debug`, `info`, `warning`, `error`, `critical`; `info` until you set one);
-- whether the logs mask card data (off until you turn it on). When on, the logs under `logs/` show the PAN as `456612******0001`, the tracks (DE-35, DE-45) with that PAN, the expiry date and service code, and the name and discretionary data as `*`, and the PIN block (DE-52) as `*`; `pysim.log` leaves out the message in hex. The screens still show the values.
+- whether the logs mask card data (on until you turn it off). When on, the logs under `logs/` show the PAN as `456612******0001`, the tracks (DE-35, DE-45) with that PAN, the expiry date and service code, and the name and discretionary data as `*`, and the PIN block (DE-52) as `*`; `pysim.log` leaves out the message in hex. The screens still show the values.
 
 It also shows where to report bugs and the app version (the checkout's last commit).
 

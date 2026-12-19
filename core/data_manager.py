@@ -12,6 +12,14 @@ logger = logging.getLogger(__name__)
 # A Generic Type Variable for our BaseManager
 T = TypeVar('T')
 
+_save_errors: List[str] = []  # saves that failed, for the next screen to show
+
+
+def take_save_error() -> str:
+    """The oldest save that failed and was not shown yet, or ''."""
+    return _save_errors.pop(0) if _save_errors else ""
+
+
 class BaseManager:
     """A generic base class for loading/saving lists of dataclass objects from JSON."""
     def __init__(self, file_path: str, model_class: Type[T]):
@@ -30,8 +38,9 @@ class BaseManager:
         except FileNotFoundError:
             logger.warning(f"{self.file_path} not found. Starting fresh.")
             self.data = []
-        except json.JSONDecodeError as e:
-            # Kept apart, so the next save does not write the empty list over the user's data.
+        except (json.JSONDecodeError, TypeError, ValueError, KeyError, AttributeError) as e:
+            # Not JSON, or not the shape expected (a list of items): kept apart, so the next save
+            # does not write the empty list over the user's data.
             self.set_aside_to = set_aside(self.file_path)
             logger.error(f"Could not read {self.file_path}: {e}. Kept as {self.set_aside_to}; starting fresh.")
             self.data = []
@@ -42,6 +51,7 @@ class BaseManager:
             write_json(self.file_path, [item.to_dict() for item in self.data], indent=4)
         except Exception as e:
             logger.error(f"Failed to save {self.file_path}: {e}")
+            _save_errors.append(f"{Path(self.file_path).name} NOT saved: {getattr(e, 'strerror', None) or e}")
 
     def add_or_update(self, item_to_add, key_attr: str):
         """Adds a new item or updates an existing one based on a unique key attribute."""
